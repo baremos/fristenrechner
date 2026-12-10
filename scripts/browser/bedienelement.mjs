@@ -5,3 +5,15 @@ function gesperrt(element) {
 }
 
 export const sperrpruefungQuelle = gesperrt.toString();
+
+// Nur die native Sperre macht ein Steuerelement sicher inaktiv. aria-disabled
+// teilt eine Sperre lediglich mit: Ein Verweis mit href oder ein Element mit
+// tabindex bleibt damit bedienbar. Wo eine Ausnahme von einer Anforderung an
+// der Inaktivität hängt, zählt deshalb allein :disabled an einer Schaltfläche
+// oder einem Eingabefeld. Ein gesperrtes fieldset ist ein Gruppencontainer;
+// sein eigener Text ist keine Beschriftung eines Steuerelements.
+function nativGesperrt(element) {
+  return element.matches('button:disabled,input:disabled,select:disabled,textarea:disabled');
+}
+
+export const nativeSperreQuelle = nativGesperrt.toString();

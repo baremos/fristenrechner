@@ -1,5 +1,5 @@
 import { sichtbarQuelle } from './bedienung.mjs';
-import { sperrpruefungQuelle } from './bedienelement.mjs';
+import { sperrpruefungQuelle, nativeSperreQuelle } from './bedienelement.mjs';
 
 // Eine transparente Dateieingabe ist in dieser Oberfläche durch genau ein
 // zugehöriges Label bemalt. Die Zuordnung wird pro Messung belegt; andere
@@ -16,6 +16,16 @@ export const inaktiverTextQuelle=`e => {
   const label=e.closest('label'),kontrolle=label?.control;
   return kontrolle&&gesperrt(kontrolle)&&[...(kontrolle.labels??[])].includes(label)
     ?{selector:selector(kontrolle),gesperrt:true,label:label.textContent.trim(),zugeordnet:true}:null;
+}`;
+
+// Bedienelement ist, was sich bedienen lässt. Ein Element mit tabindex="-1"
+// ohne eigene Bedienfunktion, etwa eine Überschrift, auf die das Skript nach
+// der Berechnung den Fokus setzt, ist nur Fokusziel: Text und Fokusrahmen
+// bleiben pflichtig, die Kontrastregel für die Kontur von Bedienelementen
+// gilt dafür nicht.
+export const einstufungQuelle=`e => {
+  const bedienelement=e.matches('input,select,textarea,button,summary,a[href],[tabindex]:not([tabindex="-1"])');
+  return {bedienelement,fokusziel:bedienelement||e.matches('[tabindex]')};
 }`;
 
 export const layoutQuelle = `(() => {
@@ -35,19 +45,19 @@ export const layoutQuelle = `(() => {
 })()`;
 
 export const kontrastQuelle = `(() => {
-  const sichtbar=${sichtbarQuelle},gesperrt=${sperrpruefungQuelle},malflaeche=${malflaecheQuelle};
+  const sichtbar=${sichtbarQuelle},gesperrt=${sperrpruefungQuelle},nativeSperre=${nativeSperreQuelle},malflaeche=${malflaecheQuelle},einstufung=${einstufungQuelle};
   const selector=e=>e.id?'#'+e.id:e.name?'[name="'+e.name+'"]':e.tagName.toLowerCase()+'.'+e.className;
   const kette=e=>{const k=[];for(let p=e;p;p=p.parentElement){const c=getComputedStyle(p);k.push({selector:selector(p),farbe:c.backgroundColor,bild:c.backgroundImage,deckkraft:Number(c.opacity),filter:c.filter,mischung:c.mixBlendMode,schatten:c.textShadow});}return k;};
   return [...document.querySelectorAll('body *')].filter(e=>sichtbar(e)&&!['SCRIPT','STYLE','OPTION'].includes(e.tagName)).flatMap(e=>{
-    const flaeche=malflaeche(e),v=flaeche.element,c=getComputedStyle(v),bedienelement=e.matches('input,select,textarea,button,summary,a[href],[tabindex]'),
+    const flaeche=malflaeche(e),v=flaeche.element,c=getComputedStyle(v),{bedienelement,fokusziel}=einstufung(e),
       text=[...v.childNodes].some(n=>n.nodeType===3&&n.textContent.trim())||e.matches('input:not([type=checkbox]):not([type=radio]):not([type=file]),textarea,select');
-    if(!text&&!bedienelement)return [];
+    if(!text&&!fokusziel)return [];
     const inaktiverText=(${inaktiverTextQuelle})(v);
-    const eintraege=[{selector:selector(e),text,bedienelement,gesperrt:gesperrt(e),farbe:c.webkitTextFillColor||c.color,groesse:parseFloat(c.fontSize),gewicht:Number(c.fontWeight),kette:kette(v),malflaeche:flaeche.beleg,unbestimmt:flaeche.unbestimmt,
+    const eintraege=[{selector:selector(e),text,bedienelement,gesperrt:gesperrt(e),nativGesperrt:nativeSperre(e),farbe:c.webkitTextFillColor||c.color,groesse:parseFloat(c.fontSize),gewicht:Number(c.fontWeight),kette:kette(v),malflaeche:flaeche.beleg,unbestimmt:flaeche.unbestimmt,
       inaktiverText,
       nativ:e.matches('input[type=checkbox],input[type=radio]')&&c.appearance!=='none',
       rahmen:['Top','Right','Bottom','Left'].map(s=>({farbe:c['border'+s+'Color'],breite:parseFloat(c['border'+s+'Width']),stil:c['border'+s+'Style']})),
-      fokus:bedienelement&&(e.matches(':focus-visible')||v!==e&&v.matches(':focus-within')),outline:{farbe:c.outlineColor,breite:parseFloat(c.outlineWidth),stil:c.outlineStyle},
+      fokus:fokusziel&&(e.matches(':focus-visible')||v!==e&&v.matches(':focus-within')),outline:{farbe:c.outlineColor,breite:parseFloat(c.outlineWidth),stil:c.outlineStyle},
       aussen:v.parentElement?kette(v.parentElement):[],boxSchatten:c.boxShadow,
       identifikation:e.matches('summary')?getComputedStyle(e,'::marker').color:c.textDecorationLine.includes('underline')?c.textDecorationColor:null}];
     if(e.matches('input,textarea')&&!e.value&&e.getAttribute('placeholder')){
