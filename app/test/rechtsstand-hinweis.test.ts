@@ -22,11 +22,11 @@ describe('Grenze für den Hinweis zum Rechtsstand', () => {
 });
 
 describe('Hinweis nötig', () => {
-  it('erscheint für den Rechtsstand vom 22. Oktober 2026 erst am 23. Oktober 2027', () => {
-    expect(RECHTSSTAND_DATUM).toBe('2026-10-22');
-    expect(hinweisGrenze(RECHTSSTAND_DATUM)).toBe('2027-10-22');
-    expect(rechtsstandHinweisNoetig('2027-10-22', RECHTSSTAND_DATUM)).toBe(false);
-    expect(rechtsstandHinweisNoetig('2027-10-23', RECHTSSTAND_DATUM)).toBe(true);
+  it('erscheint für den Rechtsstand vom 28. November 2026 erst am 29. November 2027', () => {
+    expect(RECHTSSTAND_DATUM).toBe('2026-11-28');
+    expect(hinweisGrenze(RECHTSSTAND_DATUM)).toBe('2027-11-28');
+    expect(rechtsstandHinweisNoetig('2027-11-28', RECHTSSTAND_DATUM)).toBe(false);
+    expect(rechtsstandHinweisNoetig('2027-11-29', RECHTSSTAND_DATUM)).toBe(true);
   });
 
   it('erscheint erst am Tag nach der Grenze', () => {

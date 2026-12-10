@@ -1,10 +1,24 @@
 import {
   calculateSchedule,
   defaultFristen,
-  erstelleProjektDatei,
+  dringlichkeitGetrennt,
+  dringlichkeitsArt,
+  dringlichkeitsArtAngebot,
+  FORMULAR_FELDER,
+  formularAngaben,
+  geltendeVorschlagsfelder,
+  istDateiZahl,
+  istGueltigesISODate,
+  ladeVorschlagsfelder,
+  startterminLabel,
+  startterminZusatz,
+  vorschlagswerte,
+  wartefristGeplant,
+  zugangsVerlaengerung,
   parseProjektDatei,
   VERGABEORDNUNGEN,
   verfahrenFuer,
+  type BindefristArt,
   type Bundesland,
   type Meilenstein,
   type PhasenBlock,
@@ -15,6 +29,7 @@ import {
   type Vergabeordnung,
 } from '@baremos/fristenrechner-kern';
 
+import { projektJson, UngueltigeProjekteingabe, EXPORT_UNGUELTIG } from './projekt-datei';
 import { regelstandText } from './fristenrechner-export-data';
 import { leerenUndAnhaengen } from './dom';
 import { PlattformFehler, pruefeMenueOption, pruefeProjektGroesse, MAX_PROJEKT_BYTES, type AusgabeFormat, type AusgabeWeg, type DateiAktion, type DateiAktionsZustand, type RechnerAktionen, type RechnerInstanz, type RechnerOptionen } from './plattform';
@@ -27,6 +42,36 @@ export { webTexte, webExportInhalt } from './web-vorgaben';
 export { projektAlsDatei, safeFilename } from './projekt-datei';
 
 const KERN_1_9_VERSION = '1.9.0';
+const NICHT_GESPEICHERT = 'Nicht gespeichert: Bitte fehlende oder ungültige Eingaben korrigieren.';
+const ABHAENGIGE_FELDER = ['teilnahmefristKT', 'angebotsfristKT', 'wartefristKT'] as const;
+const OPTIONSFELDER = ['elektronischeAbgabe', 'elektronischeBekanntmachung', 'besondereZugangsbedingungen',
+  'ortsbegehung', 'dringlichkeit', 'dringlichkeitTeilnahme', 'versandBieterinformation'] as const;
+
+const RUNDEN = {
+  optimiertesAngebotKT: ['weitere', ' Gibt es nur diese weitere Runde, heißt sie im Ergebnis „finale Angebote“.'],
+  finalesAngebotKT: ['finale', ''],
+} as const;
+
+/** Hilfetext der Felder für weitere Angebotsrunden; er nennt, was ein leeres Feld im gewählten Verfahren bewirkt. */
+function rundenHinweis(name: keyof typeof RUNDEN, leerRechnetMitStandard: boolean): string {
+  const [runde, zusatz] = RUNDEN[name];
+  return leerRechnetMitStandard
+    ? `Standard: 10 — 0 eintragen, wenn keine ${runde} Angebotsrunde geplant ist; ein leeres Feld rechnet mit dem Standard.${zusatz}`
+    : `Standard: 10 — 0 eintragen oder leer lassen, wenn keine ${runde} Angebotsrunde geplant ist.${zusatz}`;
+}
+
+function profilOptionen(ordnung: Vergabeordnung, verfahren: Verfahrensart) {
+  const profil = VERGABEORDNUNGEN[ordnung];
+  const art = profil.verfahren[verfahren];
+  return {
+    profil, art,
+    bekanntmachung: Boolean(profil.bekanntmachungElektronisch && art?.teilnahmefrist),
+    zugang: Boolean(profil.zugangsbedingungen),
+    getrennt: dringlichkeitGetrennt(profil, art),
+    ausnahme: profil.wartepflicht && art?.wartepflichtAusnahme === true,
+  };
+}
+
 const aktiveSeiten = new WeakSet<Document>();
 
 const phaseLabels: Record<Meilenstein['phase'], string> = {
@@ -67,6 +112,22 @@ function optionalNumber(form: HTMLFormElement, name: string): number | undefined
   if (value === '') return undefined;
   const parsed = Number(value);
   return Number.isFinite(parsed) ? parsed : undefined;
+}
+
+/** Gesperrte Zeiträume dürfen ihre speicherbaren Werte für die nächste Auswahl behalten. */
+function planZahl(form: HTMLFormElement, name: string, leer: number, aktiv: boolean): number {
+  const wert = numberValue(form, name, leer);
+  return aktiv || istDateiZahl(wert) ? wert : Number(field<HTMLInputElement>(form, name).defaultValue);
+}
+
+function planDatum(form: HTMLFormElement, name: string, aktiv: boolean): string | undefined {
+  const wert = field<HTMLInputElement>(form, name).value;
+  return wert && (aktiv || istGueltigesISODate(wert)) ? wert : undefined;
+}
+
+function planZahlOptional(form: HTMLFormElement, name: string, aktiv: boolean): number | undefined {
+  const wert = optionalNumber(form, name);
+  return aktiv || istDateiZahl(wert) ? wert : undefined;
 }
 
 export function todayISO(today = new Date()): string {
@@ -157,6 +218,8 @@ export function initFristenrechner(root: HTMLElement, optionen: RechnerOptionen)
   const vuAnpassungRunde1Field = root.querySelector<HTMLElement>('[data-vu-anpassung-runde1-field]');
   const vuAnpassungRunde2Field = root.querySelector<HTMLElement>('[data-vu-anpassung-runde2-field]');
   const verhandlungsFelder = Array.from(root.querySelectorAll<HTMLElement>('[data-verhandlungs-field]'));
+  const optimiertHinweis = root.querySelector<HTMLElement>('[data-optimiert-hinweis]');
+  const finalHinweis = root.querySelector<HTMLElement>('[data-final-hinweis]');
   const startLabel = root.querySelector<HTMLElement>('[data-start-label]');
   const bindefristTageField = root.querySelector<HTMLElement>('[data-bindefrist-tage]');
   const bindefristTerminField = root.querySelector<HTMLElement>('[data-bindefrist-termin]');
@@ -178,6 +241,15 @@ export function initFristenrechner(root: HTMLElement, optionen: RechnerOptionen)
   const infoVersandField = root.querySelector<HTMLElement>('[data-infoversand-field]');
   const wartefristField = root.querySelector<HTMLElement>('[data-wartefrist-field]');
   const dringlichkeitHinweis = root.querySelector<HTMLElement>('[data-dringlichkeit-hinweis]');
+  const startZusatz = root.querySelector<HTMLElement>('[data-start-zusatz]');
+  const dringlichkeitLabel = root.querySelector<HTMLElement>('[data-dringlichkeit-label]');
+  const teilnahmeCard = root.querySelector<HTMLElement>('[data-dringlichkeit-teilnahme-card]');
+  const bekanntmachungCard = root.querySelector<HTMLElement>('[data-bekanntmachung-card]');
+  const bekanntmachungLabel = root.querySelector<HTMLElement>('[data-bekanntmachung-label]');
+  const bekanntmachungHinweis = root.querySelector<HTMLElement>('[data-bekanntmachung-hinweis]');
+  const zugangCard = root.querySelector<HTMLElement>('[data-zugang-card]');
+  const zugangHinweis = root.querySelector<HTMLElement>('[data-zugang-hinweis]');
+  const ausnahmeCard = root.querySelector<HTMLElement>('[data-wartepflicht-ausnahme-card]');
   const aufforderungField = root.querySelector<HTMLElement>('[data-aufforderung-field]');
 
   if (!form || !results || !tableBody || !timeline || !resultSummary || !resultRegelstand || !resultBindefrist
@@ -185,13 +257,15 @@ export function initFristenrechner(root: HTMLElement, optionen: RechnerOptionen)
     || !praesentationPanel || !verhandlungRunde1Panel || !verhandlungRunde2Panel
     || !teilnahmeField || !bewerberfragenField || !teilnahmeBewertungField || !zwischenbewertungField
     || !einladungVersandField || !vuAnpassungRunde1Field || !vuAnpassungRunde2Field
-    || verhandlungsFelder.length !== 2 || !startLabel
+    || verhandlungsFelder.length !== 2 || !optimiertHinweis || !finalHinweis || !startLabel
     || !bindefristTageField || !bindefristTerminField || !exportMessage || !exportActions
     || !saveJsonButton || !excelButton || !pdfButton
     || ![saveJsonButton, excelButton, pdfButton].every(button => resultActionButtons.includes(button))
     || root.querySelectorAll('[data-project-import]').length !== 1
     || !elektronischLabel || !elektronischHinweis
     || !bieterinfoField || !infoVersandField || !wartefristField || !dringlichkeitHinweis
+    || !startZusatz || !dringlichkeitLabel || !teilnahmeCard || !bekanntmachungCard || !bekanntmachungLabel
+    || !bekanntmachungHinweis || !zugangCard || !zugangHinweis || !ausnahmeCard
     || !aufforderungField || !importMessage || !resetMessage || !excelMessage || !pdfMessage || !importAktion || !resetButton) {
     throw new Error('Die Oberfläche des Fristenrechners ist unvollständig.');
   }
@@ -266,34 +340,30 @@ export function initFristenrechner(root: HTMLElement, optionen: RechnerOptionen)
     setResultActionsEnabled(Boolean(currentResult));
   };
 
+  const eigeneEingaben = new Set<string>();
+  const bindefristArt = (): BindefristArt => field<HTMLSelectElement>(form, 'bindefristArt').value === 'termin' ? 'termin' : 'tage';
   const readInput = (): ScheduleInput => {
     const vergabeordnung = field<HTMLSelectElement>(form, 'vergabeordnung').value as Vergabeordnung;
     const verfahrensart = field<HTMLSelectElement>(form, 'verfahrensart').value as Verfahrensart;
     const twoStage = verfahrensart === 'nicht_offen_mit_tnw' || verfahrensart === 'verhandlung_mit_tnw';
-    const bindefristArt = field<HTMLSelectElement>(form, 'bindefristArt').value;
+    const isNegotiated = verfahrensart === 'verhandlung_ohne_tnw' || verfahrensart === 'verhandlung_mit_tnw';
     const bindefristTage = optionalNumber(form, 'bindefristTage');
     const bindefristTermin = field<HTMLInputElement>(form, 'bindefristTermin').value || undefined;
-    const teststellungStart = field<HTMLInputElement>(form, 'teststellungStart').value || undefined;
-    const praesentationStart = field<HTMLInputElement>(form, 'praesentationStart').value || undefined;
-    const verhandlungRunde1Start = field<HTMLInputElement>(form, 'verhandlungRunde1Start').value || undefined;
-    const verhandlungRunde2Start = field<HTMLInputElement>(form, 'verhandlungRunde2Start').value || undefined;
-    const teilnahmeBewertungAT = optionalNumber(form, 'teilnahmeBewertungAT');
-    // Abgabe-Uhrzeit (Kern 1.8.0): leer = Fristablauf 24:00 Uhr — dann das
-    // Feld gar nicht mitgeben, damit Rechenweg und Projektdatei unverändert
-    // bleiben
     const abgabeUhrzeit = field<HTMLInputElement>(form, 'abgabeUhrzeit').value || undefined;
     const zwischenbewertungAT = optionalNumber(form, 'zwischenbewertungAT');
-    const isNegotiated = verfahrensart === 'verhandlung_ohne_tnw' || verfahrensart === 'verhandlung_mit_tnw';
     const optimiertesAngebotKT = optionalNumber(form, 'optimiertesAngebotKT');
     const finalesAngebotKT = optionalNumber(form, 'finalesAngebotKT');
     const optimierteRundeAktiv = isNegotiated && optimiertesAngebotKT !== undefined && optimiertesAngebotKT > 0;
     const finaleRundeAktiv = isNegotiated && finalesAngebotKT !== undefined && finalesAngebotKT > 0;
-    const runde1Aktiv = isNegotiated && field<HTMLInputElement>(form, 'verhandlungRunde1Aktiv').checked;
-    const runde2Aktiv = runde1Aktiv && field<HTMLInputElement>(form, 'verhandlungRunde2Aktiv').checked;
+    const haken = (name: string) => field<HTMLInputElement>(form, name).checked;
+    const runde1Aktiv = isNegotiated && haken('verhandlungRunde1Aktiv');
+    const runde2Aktiv = runde1Aktiv && haken('verhandlungRunde2Aktiv');
+    const teststellungAktiv = haken('teststellungAktiv');
+    const praesentationAktiv = haken('praesentationAktiv');
     // Seit Kern 1.9.0 ist die Zwischenbewertung Voraussetzung jeder weiteren
     // Angebotsrunde — auch ohne Präsentation oder Bieterverhandlung. Ein
     // ausgeblendeter Restwert darf den Kern weiterhin nicht erreichen.
-    const zwischenbewertungRelevant = field<HTMLInputElement>(form, 'praesentationAktiv').checked
+    const zwischenbewertungRelevant = praesentationAktiv
       || runde1Aktiv
       || optimierteRundeAktiv;
     // Fester Aufforderungstermin nur bei Verfahren mit Teilnahmewettbewerb
@@ -302,53 +372,46 @@ export function initFristenrechner(root: HTMLElement, optionen: RechnerOptionen)
       ? field<HTMLInputElement>(form, 'angebotsaufforderungTermin').value || undefined
       : undefined;
 
+    const teilnahmeBewertungAT = planZahlOptional(form, 'teilnahmeBewertungAT', !angebotsaufforderung);
+    const kennt = profilOptionen(vergabeordnung, verfahrensart);
+    const zeitraum = (name: string, aktiv: boolean) => {
+      const start = planDatum(form, name + 'Start', aktiv);
+      return { aktiv, dauerAT: planZahl(form, name + 'DauerAT', 0, aktiv), ...(start ? { start } : {}) };
+    };
+    const optionen: ScheduleInput['optionen'] = {
+      elektronischeAbgabe: haken('elektronischeAbgabe'),
+      ...(kennt.bekanntmachung ? { elektronischeBekanntmachung: haken('elektronischeBekanntmachung') } : {}),
+      ...(kennt.zugang && haken('besondereZugangsbedingungen') ? { besondereZugangsbedingungen: true } : {}),
+      ortsbegehung: haken('ortsbegehung'),
+      dringlichkeit: haken('dringlichkeit'),
+      ...(kennt.getrennt ? { dringlichkeitTeilnahme: haken('dringlichkeitTeilnahme') } : {}),
+      ...(kennt.ausnahme && haken('wartepflichtAusnahme') ? { wartepflichtAusnahme: true } : {}),
+      versandBieterinformation: field<HTMLSelectElement>(form, 'versandBieterinformation').value as 'elektronisch' | 'postalisch',
+      ...(abgabeUhrzeit ? { abgabeUhrzeit } : {}),
+      teststellung: zeitraum('teststellung', teststellungAktiv),
+      praesentation: zeitraum('praesentation', praesentationAktiv),
+      verhandlungRunde1: zeitraum('verhandlungRunde1', runde1Aktiv),
+      verhandlungRunde2: zeitraum('verhandlungRunde2', runde2Aktiv),
+    };
+    const art = bindefristArt();
+    const gilt = geltendeVorschlagsfelder({ vergabeordnung, verfahrensart, optionen }, art);
     return {
-      vergabeordnung,
-      verfahrensart,
+      vergabeordnung, verfahrensart, optionen,
       bundesland: field<HTMLSelectElement>(form, 'bundesland').value as Bundesland,
       bekanntmachung: field<HTMLInputElement>(form, 'bekanntmachung').value,
       ...(angebotsaufforderung ? { angebotsaufforderung } : {}),
-      optionen: {
-        elektronischeAbgabe: field<HTMLInputElement>(form, 'elektronischeAbgabe').checked,
-        ortsbegehung: field<HTMLInputElement>(form, 'ortsbegehung').checked,
-        dringlichkeit: field<HTMLInputElement>(form, 'dringlichkeit').checked,
-        versandBieterinformation: field<HTMLSelectElement>(form, 'versandBieterinformation').value as 'elektronisch' | 'postalisch',
-        ...(abgabeUhrzeit ? { abgabeUhrzeit } : {}),
-        teststellung: {
-          aktiv: field<HTMLInputElement>(form, 'teststellungAktiv').checked,
-          dauerAT: numberValue(form, 'teststellungDauerAT', 0),
-          ...(teststellungStart ? { start: teststellungStart } : {}),
-        },
-        praesentation: {
-          aktiv: field<HTMLInputElement>(form, 'praesentationAktiv').checked,
-          dauerAT: numberValue(form, 'praesentationDauerAT', 0),
-          ...(praesentationStart ? { start: praesentationStart } : {}),
-        },
-        // Runden nur im Verhandlungsverfahren — normalisiert auch Werte aus
-        // Projektdateien mit unpassender Verfahrensart
-        verhandlungRunde1: {
-          aktiv: isNegotiated && field<HTMLInputElement>(form, 'verhandlungRunde1Aktiv').checked,
-          dauerAT: numberValue(form, 'verhandlungRunde1DauerAT', 0),
-          ...(verhandlungRunde1Start ? { start: verhandlungRunde1Start } : {}),
-        },
-        verhandlungRunde2: {
-          aktiv: isNegotiated && field<HTMLInputElement>(form, 'verhandlungRunde2Aktiv').checked,
-          dauerAT: numberValue(form, 'verhandlungRunde2DauerAT', 0),
-          ...(verhandlungRunde2Start ? { start: verhandlungRunde2Start } : {}),
-        },
-      },
       fristen: {
         angebotsfristKT: optionalNumber(form, 'angebotsfristKT'),
-        teilnahmefristKT: optionalNumber(form, 'teilnahmefristKT'),
+        ...(gilt.teilnahmefristKT ? { teilnahmefristKT: optionalNumber(form, 'teilnahmefristKT') } : {}),
         bieterfragenVorAngebotKT: optionalNumber(form, 'bieterfragenVorAngebotKT'),
         ...(twoStage ? { bewerberfragenVorTeilnahmeKT: optionalNumber(form, 'bewerberfragenVorTeilnahmeKT') } : {}),
         klarstellungVorAngebotKT: optionalNumber(form, 'klarstellungVorAngebotKT'),
-        wartefristKT: optionalNumber(form, 'wartefristKT'),
+        ...(gilt.wartefristKT ? { wartefristKT: optionalNumber(form, 'wartefristKT') } : {}),
         ...(isNegotiated && optimiertesAngebotKT !== undefined ? { optimiertesAngebotKT } : {}),
         ...(isNegotiated && finalesAngebotKT !== undefined ? { finalesAngebotKT } : {}),
-        ...(bindefristArt === 'termin' && bindefristTermin
+        ...(art === 'termin' && bindefristTermin
           ? { bindefrist: { termin: bindefristTermin } }
-          : bindefristArt === 'tage' && bindefristTage !== undefined
+          : gilt.bindefristTage && bindefristTage !== undefined
             ? { bindefrist: { tage: bindefristTage } }
             : {}),
       },
@@ -356,10 +419,10 @@ export function initFristenrechner(root: HTMLElement, optionen: RechnerOptionen)
         bewertungAT: numberValue(form, 'bewertungAT', 0),
         aufklaerungEntscheidungAT: numberValue(form, 'aufklaerungEntscheidungAT', 0),
         internerZuschlagAT: numberValue(form, 'internerZuschlagAT', 0),
-        teststellungAuswertungAT: numberValue(form, 'teststellungAuswertungAT', 0),
-        infoVersandAT: numberValue(form, 'infoVersandAT', 0),
+        teststellungAuswertungAT: planZahl(form, 'teststellungAuswertungAT', 0, teststellungAktiv),
+        ...(gilt.wartefristKT ? { infoVersandAT: numberValue(form, 'infoVersandAT', 0) } : {}),
         aufforderungVersandAT: numberValue(form, 'aufforderungVersandAT', 1),
-        ...(isNegotiated ? { einladungVersandAT: numberValue(form, 'einladungVersandAT', 1) } : {}),
+        ...(isNegotiated ? { einladungVersandAT: planZahl(form, 'einladungVersandAT', 1, runde1Aktiv) } : {}),
         // Anpassung nach Runde 1 = vor der ERSTEN weiteren Angebotsrunde (optimiert
         // oder — Eingabeweise „optimiert leer, final n" — direkt final); nach
         // Runde 2 nur mit beiden Angebotsrunden (Kern 1.9.0)
@@ -376,8 +439,7 @@ export function initFristenrechner(root: HTMLElement, optionen: RechnerOptionen)
     };
   };
 
-  const setInput = (input: ScheduleInput): void => {
-    const defaults = defaultFristen(input.vergabeordnung ?? 'vgv', input.verfahrensart, input.optionen);
+  const setInput = ({ input, formular }: ProjektDatei): void => {
     // Vergabeordnung vor der Verfahrensart setzen: sie bestimmt die
     // verfügbaren Verfahrensart-Optionen (ältere Projektdateien ohne
     // Vergabeordnung sind VgV, Kern < 1.5.0)
@@ -390,6 +452,10 @@ export function initFristenrechner(root: HTMLElement, optionen: RechnerOptionen)
     field<HTMLInputElement>(form, 'elektronischeAbgabe').checked = input.optionen.elektronischeAbgabe;
     field<HTMLInputElement>(form, 'ortsbegehung').checked = input.optionen.ortsbegehung;
     field<HTMLInputElement>(form, 'dringlichkeit').checked = input.optionen.dringlichkeit;
+    field<HTMLInputElement>(form, 'dringlichkeitTeilnahme').checked = input.optionen.dringlichkeitTeilnahme ?? input.optionen.dringlichkeit;
+    field<HTMLInputElement>(form, 'elektronischeBekanntmachung').checked = input.optionen.elektronischeBekanntmachung ?? input.optionen.elektronischeAbgabe;
+    field<HTMLInputElement>(form, 'besondereZugangsbedingungen').checked = input.optionen.besondereZugangsbedingungen ?? false;
+    field<HTMLInputElement>(form, 'wartepflichtAusnahme').checked = input.optionen.wartepflichtAusnahme ?? false;
     field<HTMLSelectElement>(form, 'versandBieterinformation').value = input.optionen.versandBieterinformation;
     field<HTMLInputElement>(form, 'abgabeUhrzeit').value = input.optionen.abgabeUhrzeit ?? '';
     field<HTMLInputElement>(form, 'teststellungAktiv').checked = input.optionen.teststellung.aktiv;
@@ -404,9 +470,9 @@ export function initFristenrechner(root: HTMLElement, optionen: RechnerOptionen)
     field<HTMLInputElement>(form, 'verhandlungRunde2Aktiv').checked = input.optionen.verhandlungRunde2?.aktiv ?? false;
     field<HTMLInputElement>(form, 'verhandlungRunde2DauerAT').value = String(input.optionen.verhandlungRunde2?.dauerAT ?? 3);
     field<HTMLInputElement>(form, 'verhandlungRunde2Start').value = input.optionen.verhandlungRunde2?.start ?? '';
-    field<HTMLInputElement>(form, 'kunde').value = input.projekt?.kunde ?? '';
-    field<HTMLInputElement>(form, 'projektname').value = input.projekt?.projektname ?? '';
-    field<HTMLInputElement>(form, 'vergabenummer').value = input.projekt?.vergabenummer ?? '';
+    field<HTMLInputElement>(form, 'kunde').value = input.projekt?.kunde?.trim() ?? '';
+    field<HTMLInputElement>(form, 'projektname').value = input.projekt?.projektname?.trim() ?? '';
+    field<HTMLInputElement>(form, 'vergabenummer').value = input.projekt?.vergabenummer?.trim() ?? '';
     field<HTMLInputElement>(form, 'bewertungAT').value = String(input.interneFristen.bewertungAT);
     field<HTMLInputElement>(form, 'aufklaerungEntscheidungAT').value = String(input.interneFristen.aufklaerungEntscheidungAT);
     field<HTMLInputElement>(form, 'internerZuschlagAT').value = String(input.interneFristen.internerZuschlagAT);
@@ -418,30 +484,39 @@ export function initFristenrechner(root: HTMLElement, optionen: RechnerOptionen)
     field<HTMLInputElement>(form, 'vuAnpassungRunde2AT').value = String(input.interneFristen.vuAnpassungRunde2AT ?? 2);
     field<HTMLInputElement>(form, 'teilnahmeBewertungAT').value = input.interneFristen.teilnahmeBewertungAT?.toString() ?? '';
     field<HTMLInputElement>(form, 'zwischenbewertungAT').value = input.interneFristen.zwischenbewertungAT?.toString() ?? '';
-    field<HTMLInputElement>(form, 'angebotsfristKT').value = input.fristen?.angebotsfristKT?.toString() ?? '';
-    field<HTMLInputElement>(form, 'teilnahmefristKT').value = input.fristen?.teilnahmefristKT?.toString() ?? '';
     field<HTMLInputElement>(form, 'bieterfragenVorAngebotKT').value = input.fristen?.bieterfragenVorAngebotKT?.toString() ?? '';
-    field<HTMLInputElement>(form, 'bewerberfragenVorTeilnahmeKT').value = input.fristen?.bewerberfragenVorTeilnahmeKT?.toString()
-      ?? defaults.bewerberfragenVorTeilnahmeKT?.toString()
-      ?? '';
     field<HTMLInputElement>(form, 'klarstellungVorAngebotKT').value = input.fristen?.klarstellungVorAngebotKT?.toString() ?? '';
-    field<HTMLInputElement>(form, 'wartefristKT').value = input.fristen?.wartefristKT?.toString() ?? '';
-    field<HTMLInputElement>(form, 'optimiertesAngebotKT').value = input.fristen?.optimiertesAngebotKT?.toString()
-      ?? defaults.optimiertesAngebotKT?.toString()
-      ?? '';
-    field<HTMLInputElement>(form, 'finalesAngebotKT').value = input.fristen?.finalesAngebotKT?.toString()
-      ?? defaults.finalesAngebotKT?.toString()
-      ?? '';
-    const bindefrist = input.fristen?.bindefrist;
-    const usesTermin = Boolean(bindefrist && 'termin' in bindefrist && bindefrist.termin);
-    field<HTMLSelectElement>(form, 'bindefristArt').value = usesTermin ? 'termin' : 'tage';
-    field<HTMLInputElement>(form, 'bindefristTage').value = bindefrist && 'tage' in bindefrist
-      ? bindefrist.tage?.toString() ?? ''
-      : '';
-    field<HTMLInputElement>(form, 'bindefristTermin').value = bindefrist && 'termin' in bindefrist
-      ? bindefrist.termin ?? ''
-      : '';
-    updateConditionalFields();
+    // Frühere Dateien ohne Formularangaben laden die damaligen Feldvorschläge.
+    // Bei gespeicherten Formularen bleibt ein ausdrücklich leer gelassenes Feld leer.
+    const altvorgaben = formular ? undefined : defaultFristen(input.vergabeordnung ?? 'vgv', input.verfahrensart, input.optionen);
+    for (const name of ['bewerberfragenVorTeilnahmeKT', 'optimiertesAngebotKT', 'finalesAngebotKT'] as const) {
+      field<HTMLInputElement>(form, name).value = (input.fristen?.[name] ?? altvorgaben?.[name])?.toString() ?? '';
+    }
+    const stand = ladeVorschlagsfelder(input, formular);
+    eigeneEingaben.clear();
+    for (const name of stand.eigeneEingaben) eigeneEingaben.add(name);
+    for (const name of FORMULAR_FELDER) field<HTMLInputElement>(form, name).value = stand.werte[name];
+    field<HTMLSelectElement>(form, 'bindefristArt').value = stand.bindefristArt;
+    field<HTMLInputElement>(form, 'bindefristTermin').value = input.fristen?.bindefrist?.termin ?? '';
+    updateConditionalFields(true);
+    // Gegenstandslose Angaben älterer Dateien haben nach dem Laden den Formular-Ausgangswert.
+    const gelesen = readInput();
+    const bedingteFelder = {
+      angebotsaufforderungTermin: gelesen.angebotsaufforderung,
+      bewerberfragenVorTeilnahmeKT: gelesen.fristen?.bewerberfragenVorTeilnahmeKT,
+      optimiertesAngebotKT: gelesen.fristen?.optimiertesAngebotKT,
+      finalesAngebotKT: gelesen.fristen?.finalesAngebotKT,
+      infoVersandAT: gelesen.interneFristen.infoVersandAT,
+      einladungVersandAT: gelesen.interneFristen.einladungVersandAT,
+      vuAnpassungRunde1AT: gelesen.interneFristen.vuAnpassungRunde1AT,
+      vuAnpassungRunde2AT: gelesen.interneFristen.vuAnpassungRunde2AT,
+      teilnahmeBewertungAT: gelesen.interneFristen.teilnahmeBewertungAT,
+      zwischenbewertungAT: gelesen.interneFristen.zwischenbewertungAT,
+    };
+    for (const [name, wert] of Object.entries(bedingteFelder)) {
+      const eingabe = field<HTMLInputElement>(form, name);
+      if (wert === undefined) eingabe.value = eingabe.defaultValue;
+    }
   };
 
   /**
@@ -465,7 +540,7 @@ export function initFristenrechner(root: HTMLElement, optionen: RechnerOptionen)
     auswahl.value = arten.includes(vorher as Verfahrensart) ? vorher : arten[0];
   };
 
-  const updateConditionalFields = (): void => {
+  const updateConditionalFields = (beimLaden = false): void => {
     const updateOptionalPanel = (panel: HTMLElement, checkboxName: string): void => {
       const active = field<HTMLInputElement>(form, checkboxName).checked;
       panel.hidden = !active;
@@ -477,22 +552,46 @@ export function initFristenrechner(root: HTMLElement, optionen: RechnerOptionen)
     const twoStage = procedure === 'nicht_offen_mit_tnw' || procedure === 'verhandlung_mit_tnw';
     const isNegotiated = procedure === 'verhandlung_ohne_tnw' || procedure === 'verhandlung_mit_tnw';
 
-    // Titel/Hilfetext der Elektronisch-Option je Vergabeordnung (VSVgV:
-    // E-Bekanntmachung + E-Vergabeunterlagen statt E-Angebotsabgabe)
     const vergabeordnung = field<HTMLSelectElement>(form, 'vergabeordnung').value as Vergabeordnung;
-    const voProfil = VERGABEORDNUNGEN[vergabeordnung] ?? VERGABEORDNUNGEN.vgv;
-    elektronischLabel.textContent = voProfil.elektronischLabel;
-    elektronischHinweis.textContent = voProfil.elektronischHinweis;
-
-    // Wartepflicht-Felder (§ 134 GWB) nur im Oberschwellenbereich —
-    // Unterschwelle kennt weder Bieterinformations-Versandart noch
-    // Wartefrist (Kern 1.6.0)
-    bieterinfoField.hidden = !voProfil.wartepflicht;
-    field<HTMLSelectElement>(form, 'versandBieterinformation').disabled = !voProfil.wartepflicht;
-    infoVersandField.hidden = !voProfil.wartepflicht;
-    field<HTMLInputElement>(form, 'infoVersandAT').disabled = !voProfil.wartepflicht;
-    wartefristField.hidden = !voProfil.wartepflicht;
-    field<HTMLInputElement>(form, 'wartefristKT').disabled = !voProfil.wartepflicht;
+    const kennt = profilOptionen(vergabeordnung, procedure as Verfahrensart);
+    const { profil, art } = kennt;
+    elektronischLabel.textContent = profil.elektronischLabel;
+    elektronischHinweis.textContent = profil.elektronischHinweis;
+    const setzeOptionskarte = (karte: HTMLElement, name: string, sichtbar: boolean) => {
+      const eingabe = field<HTMLInputElement>(form, name);
+      karte.hidden = !sichtbar;
+      eingabe.disabled = !sichtbar;
+      if (!sichtbar) eingabe.checked = eingabe.defaultChecked;
+    };
+    setzeOptionskarte(bekanntmachungCard, 'elektronischeBekanntmachung', kennt.bekanntmachung);
+    setzeOptionskarte(zugangCard, 'besondereZugangsbedingungen', kennt.zugang);
+    setzeOptionskarte(teilnahmeCard, 'dringlichkeitTeilnahme', kennt.getrennt);
+    setzeOptionskarte(ausnahmeCard, 'wartepflichtAusnahme', kennt.ausnahme);
+    if (profil.bekanntmachungElektronisch) {
+      bekanntmachungLabel.textContent = profil.bekanntmachungElektronisch.label;
+      bekanntmachungHinweis.textContent = profil.bekanntmachungElektronisch.hinweis;
+    }
+    const plan = readInput();
+    if (profil.zugangsbedingungen) {
+      const verlaengerung = zugangsVerlaengerung(vergabeordnung, plan.verfahrensart, {
+        ...plan.optionen, besondereZugangsbedingungen: true,
+      });
+      zugangHinweis.textContent = verlaengerung ? profil.zugangsbedingungen.hinweis : profil.zugangsbedingungen.hinweisOhneVerlaengerung;
+    }
+    const mitWartefrist = wartefristGeplant(plan);
+    if (!beimLaden && wartefristField.hidden && mitWartefrist) {
+      for (const name of ['wartefristKT', 'infoVersandAT'] as const) {
+        const eingabe = field<HTMLInputElement>(form, name);
+        if (eingabe.value !== '' && !istDateiZahl(Number(eingabe.value))) {
+          eingabe.value = name === 'wartefristKT' ? vorschlagswerte(plan).wartefristKT : eingabe.defaultValue;
+          eigeneEingaben.delete(name);
+        }
+      }
+    }
+    bieterinfoField.hidden = infoVersandField.hidden = wartefristField.hidden = !mitWartefrist;
+    field<HTMLSelectElement>(form, 'versandBieterinformation').disabled = !mitWartefrist;
+    field<HTMLInputElement>(form, 'infoVersandAT').disabled = !mitWartefrist;
+    field<HTMLInputElement>(form, 'wartefristKT').disabled = !mitWartefrist;
 
     // Verhandlungsrunden gibt es nur im Verhandlungsverfahren — im offenen
     // und nicht offenen Verfahren wird nicht verhandelt. Die Sperre steht VOR den Panel-Updates, damit ein beim
@@ -512,22 +611,16 @@ export function initFristenrechner(root: HTMLElement, optionen: RechnerOptionen)
     if (!runde1Aktiv) runde2Aktiv.checked = false;
     updateOptionalPanel(verhandlungRunde2Panel, 'verhandlungRunde2Aktiv');
 
-    // Startlabel aus dem Profil: einstufige Verfahren ohne Bekanntmachung
-    // (Verhandlungsvergabe/Freihändige Vergabe/Beschränkte ohne TNW) starten
-    // mit der Aufforderung zur Angebotsabgabe (Kern 1.6.0)
-    const artProfil = voProfil.verfahren[procedure as Verfahrensart];
-    startLabel.textContent = artProfil?.startAufforderung === true
-      ? 'Absendung der Aufforderung zur Angebotsabgabe'
-      : 'Absendung der Bekanntmachung';
-
-    // Dringlichkeits-Hilfetext je Verfahrensart: nicht jede Ordnung kennt
-    // Dringlichkeitsfristen
-    const hatDringlichkeitsfristen = artProfil !== undefined
-      && (artProfil.angebotsfrist.dringlichkeitKT !== undefined
-        || artProfil.teilnahmefrist?.dringlichkeitKT !== undefined);
-    dringlichkeitHinweis.textContent = hatDringlichkeitsfristen
-      ? 'Verkürzte Mindestfristen prüfen'
-      : 'Keine gesonderten Dringlichkeitsfristen in dieser Verfahrensart';
+    startLabel.textContent = startterminLabel(profil, art, 'formular');
+    startZusatz.textContent = startterminZusatz(profil, art);
+    startZusatz.hidden = !startZusatz.textContent;
+    dringlichkeitLabel.textContent = kennt.getrennt ? 'Dringlichkeit: Angebotsfrist' : 'Begründete Dringlichkeit';
+    const dringlichkeit = kennt.getrennt ? dringlichkeitsArtAngebot(art) : dringlichkeitsArt(art);
+    dringlichkeitHinweis.textContent = {
+      gesetzlich: kennt.getrennt ? 'Verkürzte Mindestfrist prüfen' : 'Verkürzte Mindestfristen prüfen',
+      vorschlag: 'Kürzerer Fristvorschlag, keine gesetzliche Verkürzung',
+      keine: 'Keine gesonderten Dringlichkeitsfristen in dieser Verfahrensart',
+    }[dringlichkeit];
     teilnahmeField.hidden = !twoStage;
     field<HTMLInputElement>(form, 'teilnahmefristKT').disabled = !twoStage;
     bewerberfragenField.hidden = !twoStage;
@@ -568,6 +661,10 @@ export function initFristenrechner(root: HTMLElement, optionen: RechnerOptionen)
     vuAnpassungRunde2Field.hidden = !zweiteWeitereRunde;
     field<HTMLInputElement>(form, 'vuAnpassungRunde2AT').disabled = !zweiteWeitereRunde;
 
+    // Ein leeres Feld rechnet nur dort mit einer Runde, wo der Kern sie als Vorgabe plant.
+    const vorgaben = defaultFristen(vergabeordnung, plan.verfahrensart, plan.optionen);
+    optimiertHinweis.textContent = rundenHinweis('optimiertesAngebotKT', vorgaben.optimiertesAngebotKT !== undefined);
+    finalHinweis.textContent = rundenHinweis('finalesAngebotKT', vorgaben.finalesAngebotKT !== undefined);
     verhandlungsFelder.forEach((feld) => {
       feld.hidden = !isNegotiated;
       feld.querySelectorAll<HTMLInputElement>('input').forEach((input) => {
@@ -583,23 +680,40 @@ export function initFristenrechner(root: HTMLElement, optionen: RechnerOptionen)
     field<HTMLInputElement>(form, 'bindefristTermin').disabled = !usesTermin;
   };
 
-  const updateDefaultFields = (): void => {
+  const updateDefaultFields = (wartefristBehalten = false): void => {
     const input = readInput();
     const defaults = defaultFristen(input.vergabeordnung ?? 'vgv', input.verfahrensart, input.optionen);
-    field<HTMLInputElement>(form, 'angebotsfristKT').value = String(defaults.angebotsfristKT);
-    field<HTMLInputElement>(form, 'teilnahmefristKT').value = defaults.teilnahmefristKT?.toString() ?? '';
+    const vorschlag = vorschlagswerte(input);
+    for (const name of ABHAENGIGE_FELDER) {
+      if (name === 'wartefristKT' && eigeneEingaben.has(name) && wartefristBehalten) continue;
+      eigeneEingaben.delete(name);
+      field<HTMLInputElement>(form, name).value = vorschlag[name];
+    }
+    if (!eigeneEingaben.has('bindefristTage')) field<HTMLInputElement>(form, 'bindefristTage').value = vorschlag.bindefristTage;
     field<HTMLInputElement>(form, 'bieterfragenVorAngebotKT').value = String(defaults.bieterfragenVorAngebotKT);
     field<HTMLInputElement>(form, 'bewerberfragenVorTeilnahmeKT').value = defaults.bewerberfragenVorTeilnahmeKT?.toString() ?? '';
     field<HTMLInputElement>(form, 'klarstellungVorAngebotKT').value = String(defaults.klarstellungVorAngebotKT);
-    // undefined ⇒ keine Wartepflicht (Unterschwelle) — Feld ist ausgeblendet
-    field<HTMLInputElement>(form, 'wartefristKT').value = defaults.wartefristKT?.toString() ?? '';
-    // Standard 10 KT für optimierte/finale Angebotsrunde im
-    // Verhandlungsverfahren; außerhalb bleibt
-    // das Feld leer und ausgeblendet
-    const negotiated = input.verfahrensart === 'verhandlung_ohne_tnw' || input.verfahrensart === 'verhandlung_mit_tnw';
-    field<HTMLInputElement>(form, 'optimiertesAngebotKT').value = defaults.optimiertesAngebotKT?.toString() ?? (negotiated ? '10' : '');
-    field<HTMLInputElement>(form, 'finalesAngebotKT').value = defaults.finalesAngebotKT?.toString() ?? (negotiated ? '10' : '');
+    const verhandlung = input.verfahrensart === 'verhandlung_mit_tnw' || input.verfahrensart === 'verhandlung_ohne_tnw';
+    for (const name of ['optimiertesAngebotKT', 'finalesAngebotKT'] as const) {
+      field<HTMLInputElement>(form, name).value = defaults[name]?.toString() ?? (verhandlung ? '10' : '');
+    }
     updateConditionalFields();
+  };
+
+  const aktualisiereAbhaengigeVorschlaege = (name: typeof OPTIONSFELDER[number]): void => {
+    const plan = readInput();
+    const zuvor = { ...plan.optionen };
+    if (name === 'versandBieterinformation') {
+      zuvor[name] = zuvor[name] === 'elektronisch' ? 'postalisch' : 'elektronisch';
+    } else {
+      zuvor[name] = !zuvor[name];
+    }
+    const alt = vorschlagswerte({ ...plan, optionen: zuvor });
+    const neu = vorschlagswerte(plan);
+    for (const feld of ABHAENGIGE_FELDER) {
+      const eingabe = field<HTMLInputElement>(form, feld);
+      if (alt[feld] !== neu[feld] && !eigeneEingaben.has(feld) && eingabe.value === alt[feld]) eingabe.value = neu[feld];
+    }
   };
 
   const renderWarnings = (result: ScheduleResult): void => {
@@ -708,16 +822,33 @@ export function initFristenrechner(root: HTMLElement, optionen: RechnerOptionen)
     });
   };
 
-  const persist = (input: ScheduleInput): void => {
+  const projektstand = () => {
+    const input = readInput();
+    return { input, formular: formularAngaben(input, bindefristArt(), eigeneEingaben) };
+  };
+  const aktuellesJson = () => {
+    const { input, formular } = projektstand();
+    return projektJson(input, plattform.zeit(), formular);
+  };
+  const loescheExportHinweis = () => {
+    if (exportMessage.textContent === EXPORT_UNGUELTIG) exportMessage.textContent = '';
+  };
+  let speicherAuftrag = 0;
+  const persist = (): void => {
     if (disposed || !geladen || speichernGesperrt) return;
     if (projektAktion) { speichernVorgemerkt = true; return; }
+    const auftrag = ++speicherAuftrag;
     try {
-      const json = JSON.stringify(erstelleProjektDatei(input, plattform.zeit().zeitpunkt));
+      const json = aktuellesJson();
+      loescheExportHinweis();
       void speicher.schreiben(json).then(() => {
-        if (!disposed) storageStatus.textContent = 'Zuletzt automatisch gespeichert: gerade eben.';
-      }, () => { if (!disposed) storageStatus.textContent = texte.speicherNichtVerfuegbar; });
-    } catch {
-      storageStatus.textContent = texte.speicherNichtVerfuegbar;
+        if (!disposed && auftrag === speicherAuftrag) storageStatus.textContent = 'Zuletzt automatisch gespeichert: gerade eben.';
+      }, () => {
+        if (!disposed && auftrag === speicherAuftrag) storageStatus.textContent = texte.speicherNichtVerfuegbar;
+      });
+    } catch (error) {
+      storageStatus.textContent = error instanceof UngueltigeProjekteingabe ? NICHT_GESPEICHERT
+        : error instanceof PlattformFehler ? error.message : texte.speicherNichtVerfuegbar;
     }
   };
 
@@ -781,7 +912,7 @@ export function initFristenrechner(root: HTMLElement, optionen: RechnerOptionen)
       printCustomer.textContent = input.projekt?.kunde?.trim() || '—';
       printProject.textContent = input.projekt?.projektname?.trim() || '—';
       resultSummary.textContent = `${projectLabel} · Kein Terminplan — feste Starttermine prüfen.`;
-      if (shouldPersist) persist(input);
+      if (shouldPersist) persist();
       return false;
     }
     timelineSection.hidden = false;
@@ -807,31 +938,34 @@ export function initFristenrechner(root: HTMLElement, optionen: RechnerOptionen)
     resultSummary.textContent = start && end
       ? `${projectLabel} · ${result.meilensteine.length} Meilensteine · ${formatDate(start)} bis ${formatDate(end)}`
       : `${projectLabel} · Noch kein belastbarer Terminplan.`;
-    if (shouldPersist) persist(input);
+    if (shouldPersist) persist();
     return true;
   };
 
   const showProjectFileMeta = (file: ProjektDatei): void => {
     projectFileMeta.hidden = false;
-    const migrationHint = isVersionBefore(file.rechenkernVersion, KERN_1_9_VERSION);
+    const migrationHint = isVersionBefore(file.rechenkernVersion, '1.10.0');
     projectFileMeta.classList.toggle('project-file-meta--migration', migrationHint);
     leerenUndAnhaengen(projectFileMeta, document.createTextNode(
       `Projektdatei: Rechenkern ${file.rechenkernVersion} · Rechtsstand: ${file.rechtsstand}`,
     ));
-    if (migrationHint) {
+    if (isVersionBefore(file.rechenkernVersion, KERN_1_9_VERSION)) {
       projectFileMeta.append(
         document.createElement('br'),
         makeTextElement('strong', 'Hinweis: '),
         document.createTextNode('Rechenkern 1.9.0 verwendet neue Standardwerte für Versand- und Anpassungszeiten; dadurch können sich Termine verschieben.'),
       );
     }
+    if (migrationHint) {
+      projectFileMeta.append(document.createElement('br'), makeTextElement('strong', 'Hinweis: '),
+        document.createTextNode('Rechenkern 1.10.0 unterscheidet weitere Optionen (Dringlichkeit je Frist, Zugang zu den Vergabeunterlagen, Ausnahme von der Wartepflicht) und prüft einzelne Abstände anders; Warnungen und einzelne Termine können abweichen.'));
+    }
   };
 
   const schedulePersist = (): void => {
     window.clearTimeout(saveTimer);
     saveTimer = window.setTimeout(() => {
-      if (disposed || !field<HTMLInputElement>(form, 'bekanntmachung').value) return;
-      persist(readInput());
+      if (!disposed) persist();
     }, 350);
   };
 
@@ -846,9 +980,15 @@ export function initFristenrechner(root: HTMLElement, optionen: RechnerOptionen)
       ? 'Terminplan aktualisiert.'
       : 'Kein Terminplan berechenbar — bitte die festen Starttermine korrigieren.';
     results.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+    (erfolgreich ? root.querySelector<HTMLElement>('#results-heading') : resultKonflikte)?.focus({ preventScroll: true });
   });
 
-  hoeren(form, 'input', () => { aenderungen += 1; schedulePersist(); });
+  hoeren(form, 'input', (event) => {
+    aenderungen += 1;
+    const feld = event.target;
+    if (feld instanceof HTMLInputElement && FORMULAR_FELDER.some(name => name === feld.name)) eigeneEingaben.add(feld.name);
+    schedulePersist();
+  });
   hoeren(form, 'change', (event) => {
     aenderungen += 1;
     const target = event.target;
@@ -857,19 +997,25 @@ export function initFristenrechner(root: HTMLElement, optionen: RechnerOptionen)
       // Erst die verfügbaren Verfahrensarten nachziehen, dann Felder/Defaults
       updateVerfahrensartOptionen();
     }
-    if (['vergabeordnung', 'verfahrensart', 'elektronischeAbgabe', 'ortsbegehung', 'dringlichkeit', 'versandBieterinformation'].includes(target.name)) {
+    if (target.name === 'vergabeordnung' || target.name === 'verfahrensart') {
+      const warVerborgen = wartefristField.hidden;
       updateConditionalFields();
-      updateDefaultFields();
+      updateDefaultFields(Boolean(warVerborgen || wartefristField.hidden));
     }
-    if (['teststellungAktiv', 'praesentationAktiv', 'verhandlungRunde1Aktiv', 'verhandlungRunde2Aktiv', 'bindefristArt', 'angebotsaufforderungTermin', 'optimiertesAngebotKT', 'finalesAngebotKT'].includes(target.name)) {
+    const option = OPTIONSFELDER.find(name => name === target.name);
+    if (option) {
+      updateConditionalFields();
+      aktualisiereAbhaengigeVorschlaege(option);
+    }
+    if (['teststellungAktiv', 'praesentationAktiv', 'verhandlungRunde1Aktiv', 'verhandlungRunde2Aktiv', 'bindefristArt', 'angebotsaufforderungTermin', 'optimiertesAngebotKT', 'finalesAngebotKT', 'wartepflichtAusnahme'].includes(target.name)) {
       updateConditionalFields();
     }
+    schedulePersist();
     if (field<HTMLInputElement>(form, 'bekanntmachung').value) {
       // Statuszeile nachziehen: eine erfolgreiche Live-Neuberechnung räumt
       // eine stehengebliebene Konfliktmeldung ab
       const erfolgreich = render(readInput(), false);
       if (disposed) return;
-      schedulePersist();
       formMessage.textContent = erfolgreich
         ? ''
         : 'Kein Terminplan berechenbar — bitte die festen Starttermine korrigieren.';
@@ -901,6 +1047,7 @@ export function initFristenrechner(root: HTMLElement, optionen: RechnerOptionen)
       await speicher.entfernen();
       if (disposed) return;
       form.reset();
+      eigeneEingaben.clear();
       field<HTMLInputElement>(form, 'bekanntmachung').value = plattform.zeit().kalendertag;
       // reset() stellt die Vergabeordnung auf VgV zurück; die per DOM
       // ersetzten Verfahrensart-Optionen tragen aber kein defaultSelected —
@@ -915,8 +1062,9 @@ export function initFristenrechner(root: HTMLElement, optionen: RechnerOptionen)
       if (disposed) return;
       speichernGesperrt = false;
       // Der neue Stand wird vor dem Freigeben weiterer Projektaktionen geschrieben.
-      await speicher.schreiben(JSON.stringify(erstelleProjektDatei(readInput(), plattform.zeit().zeitpunkt)));
+      await speicher.schreiben(aktuellesJson());
       if (disposed) return;
+      loescheExportHinweis();
       formMessage.textContent = '';
       importMessage.textContent = '';
       resetMessage.textContent = 'Neues Projekt angelegt.';
@@ -955,7 +1103,7 @@ export function initFristenrechner(root: HTMLElement, optionen: RechnerOptionen)
       if (!parsed.ok) { importMessage.textContent = parsed.fehler.join(' '); return; }
       await stoppeSpeichern();
       if (disposed) return;
-      setInput(parsed.datei.input);
+      setInput(parsed.datei);
       geoeffnet = true;
       // Über das Formular normalisiert rendern — readInput wendet die
       // Relevanz-Guards an (z. B. zwischenbewertungAT ohne Präsentation,
@@ -967,8 +1115,9 @@ export function initFristenrechner(root: HTMLElement, optionen: RechnerOptionen)
       formMessage.textContent = currentResult ? '' : 'Kein Terminplan berechenbar — bitte die festen Starttermine korrigieren.';
       resetMessage.textContent = '';
       speichernGesperrt = false;
-      await speicher.schreiben(JSON.stringify(erstelleProjektDatei(readInput(), plattform.zeit().zeitpunkt)));
+      await speicher.schreiben(aktuellesJson());
       if (disposed) return;
+      loescheExportHinweis();
       importMessage.textContent = `Projektdatei geöffnet (Rechenkern ${parsed.datei.rechenkernVersion}, Rechtsstand: ${parsed.datei.rechtsstand}).`;
       storageStatus.textContent = 'Zuletzt automatisch gespeichert: gerade eben.';
     } catch (error) {
@@ -994,11 +1143,15 @@ export function initFristenrechner(root: HTMLElement, optionen: RechnerOptionen)
   ];
   const ausgeben = async (format: AusgabeFormat, weg: AusgabeWeg): Promise<void> => {
     const darstellung = ausgabeAktionen.find(aktion => aktion.format === format && aktion.weg === weg);
-    const input = currentInput; const result = currentResult;
     if (!darstellung || !dateiAuftragBeginnen({ art: 'ausgabe', format, weg })) return;
     try {
-      await runDateiAusgabe(format, weg, darstellung.button, darstellung.message,
-        () => ({ input: input!, result, zeit: plattform.zeit() }), optionen, () => !disposed);
+      await runDateiAusgabe(format, weg, darstellung.button, darstellung.message, () => {
+        const stand = format === 'projekt' ? projektstand() : { input: currentInput! };
+        return { ...stand, result: currentResult, zeit: plattform.zeit() };
+      }, optionen, () => !disposed, () => {
+        speicherAuftrag++;
+        storageStatus.textContent = NICHT_GESPEICHERT;
+      });
     } finally { dateiAuftragBeenden(); }
   };
   for (const { format, message } of ausgabeAktionen.slice()) {
@@ -1062,7 +1215,7 @@ export function initFristenrechner(root: HTMLElement, optionen: RechnerOptionen)
           return;
         }
         if (aenderungen === 0) {
-          setInput(parsed.datei.input);
+          setInput(parsed.datei);
           // normalisiert wie beim Import einer Projektdatei
           render(readInput(), false);
           if (disposed) return;
@@ -1076,7 +1229,7 @@ export function initFristenrechner(root: HTMLElement, optionen: RechnerOptionen)
         }
       }
       geladen = true;
-      persist(readInput());
+      persist();
     } catch (error) {
       speichernGesperrt = true;
       if (!disposed) {

@@ -108,7 +108,7 @@ const bundeslaender = [
           </select>
         </label>
         <label>
-          <span data-start-label>Absendung der Bekanntmachung</span>
+          <span><span data-start-label>Absendung der Bekanntmachung</span> <small data-start-zusatz hidden></small></span>
           <input type="date" name="bekanntmachung" required />
         </label>
         {/* Nur zweistufige Verfahren (Kern 1.7.0): fester Termin für den Start der Angebotsphase —
@@ -124,7 +124,7 @@ const bundeslaender = [
             nächsten Arbeitstag nach dem Fristende — die volle Frist bleibt
             gewahrt, die Folgetermine verschieben sich entsprechend */}
         <label>
-          <span>Uhrzeit der Angebotsabgabe <small>optional — ohne Uhrzeit endet die Frist um 24:00 Uhr</small></span>
+          <span>Abgabe-Uhrzeit <small>optional — auch für Teilnahmeanträge; sonst Fristende 24:00 Uhr</small></span>
           <input type="time" name="abgabeUhrzeit" />
         </label>
       </div>
@@ -133,22 +133,35 @@ const bundeslaender = [
     <fieldset>
       <legend>Verfahrensoptionen</legend>
       <div class="check-grid">
+        <label class="check-card" data-bekanntmachung-card hidden>
+          <input type="checkbox" name="elektronischeBekanntmachung" checked disabled />
+          <span><strong data-bekanntmachung-label>Elektronische Bekanntmachung</strong><small data-bekanntmachung-hinweis></small></span>
+        </label>
         <label class="check-card">
           <input type="checkbox" name="elektronischeAbgabe" checked />
-          {/* Titel/Beschreibung je Vergabeordnung (VSVgV: E-Bekanntmachung
-              + E-Vergabeunterlagen statt E-Angebotsabgabe) — Texte kommen
-              aus VERGABEORDNUNGEN, die UI schreibt sie beim Wechsel um */}
           <span><strong data-elektronisch-label>Elektronische Angebotsabgabe</strong><small data-elektronisch-hinweis>Bei den gesetzlichen Mindestfristen berücksichtigen</small></span>
+        </label>
+        <label class="check-card" data-zugang-card>
+          <input type="checkbox" name="besondereZugangsbedingungen" />
+          <span><strong>Besonderer Zugang zu den Vergabeunterlagen</strong><small data-zugang-hinweis>Anderer Weg oder Vertraulichkeitsschutz: fünf Tage länger</small></span>
         </label>
         <label class="check-card">
           <input type="checkbox" name="ortsbegehung" />
           <span><strong>Ortsbegehung erforderlich</strong><small>Zusätzlichen Zeitbedarf einplanen</small></span>
         </label>
+        <label class="check-card" data-dringlichkeit-teilnahme-card hidden>
+          <input type="checkbox" name="dringlichkeitTeilnahme" disabled />
+          <span><strong>Dringlichkeit: Teilnahmefrist</strong><small>Verkürzte Mindestfrist prüfen</small></span>
+        </label>
         <label class="check-card">
           <input type="checkbox" name="dringlichkeit" />
           {/* Hilfetext je Verfahrensart: nicht jede Ordnung kennt
               Dringlichkeitsfristen */}
-          <span><strong>Begründete Dringlichkeit</strong><small data-dringlichkeit-hinweis>Verkürzte Mindestfristen prüfen</small></span>
+          <span><strong data-dringlichkeit-label>Begründete Dringlichkeit</strong><small data-dringlichkeit-hinweis>Verkürzte Mindestfristen prüfen</small></span>
+        </label>
+        <label class="check-card" data-wartepflicht-ausnahme-card hidden>
+          <input type="checkbox" name="wartepflichtAusnahme" disabled />
+          <span><strong>Ausnahme von der Wartepflicht</strong><small>Keine Bieterinformation und Wartefrist (§ 134 Abs. 3 GWB)</small></span>
         </label>
         <label class="check-card">
           <input type="checkbox" name="teststellungAktiv" />
@@ -306,7 +319,7 @@ const bundeslaender = [
         <label class="zeit-zeile" data-infoversand-field>
           <span class="zeit-beschreibung">
             Interne Bearbeitungszeit vor Versand der Bieterinformation (AT)
-            <small>0 = Versand am Tag der internen Zuschlagsentscheidung</small>
+            <small>0 = Versand am Tag der internen Zuschlagsentscheidung. § 134 Abs. 1 GWB: unverzügliche Information in Textform.</small>
           </span>
           <input type="number" name="infoVersandAT" min="0" max="500" step="1" value="0" required />
         </label>
@@ -360,20 +373,22 @@ const bundeslaender = [
           <input type="number" name="bieterfragenVorAngebotKT" min="0" max="365" step="1" />
         </label>
         <label class="zeit-zeile">
-          <span class="zeit-beschreibung">Letzte Klarstellung vor Angebotsfrist (KT)</span>
+          <span class="zeit-beschreibung">Letzte Klarstellung vor Angebotsfrist (KT)
+            <small>Ist im Profil ein Mindestabstand hinterlegt, prüft der Rechner ihn vor der ersten Angebotsabgabe. Bei weiteren Angebotsrunden ist der Abstand gesondert zu prüfen.</small>
+          </span>
           <input type="number" name="klarstellungVorAngebotKT" min="0" max="365" step="1" />
         </label>
         <label class="zeit-zeile" data-verhandlungs-field hidden>
           <span class="zeit-beschreibung">
             Optimiertes Angebot (KT)
-            <small>Standard: 10 — leer lassen, wenn keine weitere Angebotsrunde geplant ist. Gibt es nur diese weitere Runde, heißt sie im Ergebnis „finale Angebote“.</small>
+            <small data-optimiert-hinweis>Standard: 10 — 0 eintragen, wenn keine weitere Angebotsrunde geplant ist; ein leeres Feld rechnet mit dem Standard. Gibt es nur diese weitere Runde, heißt sie im Ergebnis „finale Angebote“.</small>
           </span>
           <input type="number" name="optimiertesAngebotKT" min="0" max="365" step="1" />
         </label>
         <label class="zeit-zeile" data-verhandlungs-field hidden>
           <span class="zeit-beschreibung">
             Finales Angebot (KT)
-            <small>Standard: 10 — leer lassen, wenn keine finale Angebotsrunde geplant ist.</small>
+            <small data-final-hinweis>Standard: 10 — 0 eintragen, wenn keine finale Angebotsrunde geplant ist; ein leeres Feld rechnet mit dem Standard.</small>
           </span>
           <input type="number" name="finalesAngebotKT" min="0" max="365" step="1" />
         </label>
@@ -403,7 +418,7 @@ const bundeslaender = [
     <header class="results-header">
       <div>
         <p class="eyebrow">Ergebnis</p>
-        <h2 id="results-heading">Terminplan</h2>
+        <h2 id="results-heading" tabindex="-1">Terminplan</h2>
         <p id="result-summary"></p>
         <p id="result-regelstand"></p>
         <p id="result-bindefrist" class="result-bindefrist" hidden></p>
@@ -425,7 +440,7 @@ const bundeslaender = [
 
     {/* Harte Startkonflikte (Kern 1.4.0):
         bei Einträgen wird KEIN Terminplan angezeigt */}
-    <div id="result-konflikte" class="notice notice-error" role="alert" hidden></div>
+    <div id="result-konflikte" tabindex="-1" class="notice notice-error" role="alert" hidden></div>
     <div id="result-warnings" class="notice notice-warning" role="status" hidden></div>
 
     <section class="timeline-section" aria-labelledby="timeline-heading">
@@ -892,6 +907,7 @@ const bundeslaender = [
   /* !important: die Feldhöhen-Vereinheitlichung setzt display:grid mit
      höherer Spezifität und überstimmt sonst das hidden-Attribut.
      Ausgeblendete Felder müssen verborgen bleiben. */
+  .fristenrechner .check-card[hidden],
   .fristenrechner .conditional-panel[hidden],
   .fristenrechner [data-teilnahme-field][hidden],
   .fristenrechner [data-bewerberfragen-field][hidden],

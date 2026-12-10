@@ -3,8 +3,8 @@ import { calculateSchedule, REGELVERSION, RECHTSSTAND_DATUM } from '@baremos/fri
 import { beschreibeMappe, createScheduleExcel, excelAlsDatei } from '../src/fristenrechner-export-excel';
 import { exportHaftungshinweis, exportHinweis } from '../src/fristenrechner-export-data';
 import { webExportInhalt } from '../src/web-vorgaben';
-import { datumZuSeriennummer, schreibeXlsx } from '../src/xlsx-schreiber';
-import { beispiel, eingabe, ergebnis, ZEITPUNKT, KALENDERTAG, vob2026Hinweis } from './beispiel';
+import { datumZuSeriennummer } from '../src/xlsx-schreiber';
+import { beispiel, eingabe, ergebnis, ZEITPUNKT, KALENDERTAG, vob2026Hinweis, exportOptionen } from './beispiel';
 import { leseArchiv, pruefeTerminplanTeile } from './struktur.mjs';
 
 const exportieren = () => createScheduleExcel(eingabe, ergebnis, ZEITPUNKT, KALENDERTAG, webExportInhalt);
@@ -58,35 +58,27 @@ it('Dateischnittstelle liefert unveränderte Bytes, Namen und MIME-Typ', () => {
   expect(datei.mime).toBe('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
   expect(datei.bytes).toEqual(exportieren());
 });
-it('D7 ändert ausschließlich die Ausrichtung der beiden Kopf-Datumswerte', async () => {
-  // Dieser historische Vergleich belegt die Formatänderung gegenüber Teil 1.
-  // Die aktuelle Regelprüfung wird separat an der aktuellen Exportreferenz geprüft.
-  const damaligerStand = { ...ergebnis, regelversion: '1.9.0', rechtsstand: 'Juli 2026', rechtsstandDatum: '2026-07-17' };
-  const m = beschreibeMappe(eingabe, damaligerStand, ZEITPUNKT, KALENDERTAG, webExportInhalt);
-  const geaendert: string[] = [];
-  let leereVerbundeneZellen = 0;
-  for (const zeile of m.blatt.zeilen) {
-    for (const zelle of zeile.zellen) {
-      if (zelle.stil?.ausrichtung?.horizontal !== 'left') continue;
-      expect(zelle.stil.zahlenformat).toBe('dd.mm.yyyy');
-      if (zelle.wert === null) leereVerbundeneZellen += 1;
-      else {
-        expect(typeof zelle.wert).toBe('object');
-        expect(zelle.spalte).toBe(2);
-        geaendert.push(`B${zeile.nr}`);
-      }
-      zelle.stil = { ...zelle.stil, ausrichtung: { ...zelle.stil.ausrichtung } };
-      delete zelle.stil.ausrichtung!.horizontal;
-    }
+it('richtet nur die beiden verbundenen Datumsfelder im Kopf links aus', () => {
+  const m = beschreibeMappe(eingabe, ergebnis, ZEITPUNKT, KALENDERTAG, webExportInhalt);
+  const links = m.blatt.zeilen.flatMap(zeile => zeile.zellen
+    .filter(zelle => zelle.stil?.ausrichtung?.horizontal === 'left')
+    .map(zelle => ({ nr: zeile.nr, ...zelle })));
+  expect(links).toHaveLength(14);
+  expect(links.filter(zelle => zelle.wert !== null).map(({ nr, spalte, wert }) => [nr, spalte, wert])).toEqual([
+    [10, 2, { datum: ergebnis.bindefrist!.termin }], [14, 2, { datum: KALENDERTAG }],
+  ]);
+  for (const zelle of links) expect(zelle.stil?.zahlenformat).toBe('dd.mm.yyyy');
+});
+it('legt für verbundene Warnzellen eine zum Textumbruch passende Höhe fest', () => {
+  const input = beispiel({ vergabeordnung: 'vob_a_eu' });
+  const result = calculateSchedule(input);
+  const m = beschreibeMappe(input, result, ZEITPUNKT, KALENDERTAG, webExportInhalt);
+  const zeilen = m.blatt.zeilen.filter(z => String(z.zellen[0].wert).startsWith('• '));
+  expect(zeilen.some(z => z.hoehe! > 18)).toBe(true);
+  for (const z of zeilen) {
+    expect(z.zellen[0].stil?.ausrichtung?.umbruch).toBe(true);
+    expect(z.hoehe).toBe(18 * Math.ceil(String(z.zellen[0].wert).length / 190));
   }
-  expect(geaendert).toEqual(['B10', 'B14']);
-  expect(leereVerbundeneZellen).toBe(12);
-  // Ohne diese Formatänderung und den später ergänzten festen Hinweis
-  // ist das gesamte ZIP weiterhin bytegleich zu Teil 1.
-  m.blatt.fusszeile = m.blatt.fusszeile!.replace(`\n${exportHaftungshinweis}`, '');
-  const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', schreibeXlsx(m)));
-  expect(Array.from(hash, byte => byte.toString(16).padStart(2, '0')).join(''))
-    .toBe('c78524f46d747c134f2661b6d3eaca36d6efdcebc752579b1c9671a54dc6b7fb');
 });
 it('Gastgeber ersetzt Titel, Herausgeber, Adresse und Dateivorsatz', () => {
   const inhalt = { titel: 'Terminübersicht', herausgeber: 'Beispiel & Partner', dateiPraefix: 'BEISPIEL_', adresse: { text: 'example.org', href: 'https://example.org/rechner' } };
@@ -119,14 +111,19 @@ it('Alle Meilensteine, Warnungen und Bindefrist gelangen in die Mappe', () => {
   expect(werte).toContainEqual({ datum: ergebnis.bindefrist!.termin });
   expect(m.blatt.fusszeile).not.toContain('©');
 });
+it.each(exportOptionen)('weist die gewählte Option im Export aus: $name', async ({ input, text }) => {
+  const result = calculateSchedule(input);
+  const blatt = leseArchiv(createScheduleExcel(input, result, ZEITPUNKT, KALENDERTAG, webExportInhalt)).get('xl/worksheets/sheet1.xml')!;
+  expect(blatt).toContain(text);
+});
 it('VOB/A-EU nennt Ausgabe 2026 und den Hinweis zum Veröffentlichungstag im Excel-Export', () => {
   const input = beispiel({ vergabeordnung: 'vob_a_eu' });
   const result = calculateSchedule(input);
   const xml = leseArchiv(createScheduleExcel(input, result, ZEITPUNKT, KALENDERTAG, webExportInhalt)).get('xl/worksheets/sheet1.xml')!;
   expect(xml).toContain('Ausgabe 2026');
   expect(xml).toContain(vob2026Hinweis);
-  expect(xml).toContain('Oktober 2026 (2026-10-22)');
-  expect(xml).toContain('1.9.1');
+  expect(xml).toContain('November 2026 (2026-11-28)');
+  expect(xml).toContain('1.10.0');
 });
 it('Ohne Bindefrist und Warnungen bleibt die Struktur vollständig', () => {
   const input = beispiel({ fristen: {}, projekt: undefined });

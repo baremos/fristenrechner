@@ -5,7 +5,7 @@ import { sichtstatusBestaetigt, grenzstatusBestaetigt } from './sichtpruefung.mj
 export const PHASEN = Object.keys(ERGEBNISKATALOG);
 // Die benannte Gruppe bleibt auch nach Ergänzung späterer Phasen auf Vertrag und Webadapter begrenzt.
 export const PHASENGRUPPEN = { 'grundlagen': ['vertrag', 'webadapter'], alle: [...PHASEN] };
-export const HTML_HASH = 'e6465ae87407c4e1e53036ecae4f9f2ac7e1f90b90fb5362483436fab41e8898';
+export const HTML_HASH = '3c262ff1c878fb8b4094c5096dbce78c2e2129f90b53486c15379210ef80b758';
 
 export function argumente(argv) {
   const werte = {};

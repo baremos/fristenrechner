@@ -30,4 +30,18 @@ export const KALENDERTAG = '2026-09-29';
 export const eingabe = beispiel();
 export const ergebnis = calculateSchedule(eingabe);
 
-export const vob2026Hinweis = 'Wird bei der Übermittlung der Auftragsbekanntmachung an das Amt für Veröffentlichungen der EU ein späterer Tag zur Veröffentlichung angegeben, kommt es für die Fristberechnung auf diesen Tag an (§ 12 EU Abs. 3 Nr. 4 VOB/A). In diesem Fall den angegebenen Veröffentlichungstag als Absendung der Bekanntmachung eintragen.';
+export const vob2026Hinweis = 'Wurde bei der Übermittlung der Auftragsbekanntmachung ein späterer Veröffentlichungstag angegeben, ist dieser Tag für die Fristberechnung maßgeblich (§ 12 EU Abs. 3 Nr. 4 VOB/A). Tragen Sie in diesem Fall diesen Tag als Starttermin ein.';
+
+/** Kennzeichnende Texte der Regeloptionen in den beiden Terminplan-Exporten. */
+export const exportOptionen: { name: string; input: ScheduleInput; text: string }[] = [
+  { name: 'Zugangsbedingungen', input: beispiel({ optionen: { ...eingabe.optionen, besondereZugangsbedingungen: true } }),
+    text: 'Besondere Zugangsbedingungen für die Vergabeunterlagen' },
+  { name: 'Teilnahmedringlichkeit', input: beispiel({ optionen: { ...eingabe.optionen, dringlichkeitTeilnahme: true } }),
+    text: 'Dringlichkeit bei der Teilnahmefrist' },
+  { name: 'Elektronische Bekanntmachung', input: beispiel({ vergabeordnung: 'vsvgv', verfahrensart: 'nicht_offen_mit_tnw',
+    optionen: { ...eingabe.optionen, elektronischeAbgabe: false, elektronischeBekanntmachung: true } }),
+    text: '§ 20 Abs. 2 Satz 1 i. V. m. Abs. 4 Satz 1 VSVgV' },
+  { name: 'Ausnahme von der Wartepflicht', input: beispiel({ verfahrensart: 'verhandlung_ohne_tnw',
+    optionen: { ...eingabe.optionen, wartepflichtAusnahme: true } }),
+    text: 'Ausnahme von der Informations- und Wartepflicht gewählt' },
+];

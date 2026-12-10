@@ -162,7 +162,7 @@ export async function pruefeTastatur(kontext) {
     ['erweiterungen',async fall=>{
       await b.frisch();await waehlen('verfahrensart','verhandlung_mit_tnw');
       await b.aktivieren('.advanced-settings summary',' ');
-      for(const name of ['elektronischeAbgabe','ortsbegehung','dringlichkeit']) {
+      for(const name of ['elektronischeAbgabe','besondereZugangsbedingungen','ortsbegehung','dringlichkeitTeilnahme','dringlichkeit']) {
         const selector=`[name="${name}"]`,vorher=await b.wert(`document.querySelector('${selector}').checked`);
         await b.aktivieren(selector,' ');verlange(await b.wert(`document.querySelector('${selector}').checked`)===!vorher,'Ankreuzfeld reagiert nicht auf Leertaste.',{name,vorher});
         await b.aktivieren(selector,' ');verlange(await b.wert(`document.querySelector('${selector}').checked`)===vorher,'Ankreuzfeld lässt sich nicht zurückstellen.',{name,vorher});
@@ -238,7 +238,16 @@ export async function pruefeTastatur(kontext) {
     const sichtInventar=await b.wert(inventarQuelle);fall.messungen.felder=sichtInventar;
     for(const f of sichtInventar.filter(f=>f.erforderlich)) verlange(f.sichtbar&&!f.gesperrt||!f.sichtbar&&f.gesperrt,`Pflichtfeld und Ausblendung passen nicht: ${f.selector}`,f);
     const zweistufig=['nicht_offen_mit_tnw','verhandlung_mit_tnw'].includes(art),wartepflicht=kern.VERGABEORDNUNGEN[ordnung].wartepflicht;
-    for(const [name,sichtbar]of [['teilnahmefristKT',zweistufig],['angebotsaufforderungTermin',zweistufig],['wartefristKT',wartepflicht],['versandBieterinformation',wartepflicht]]) {
+    const profil = kern.VERGABEORDNUNGEN[ordnung], verfahren = profil.verfahren[art];
+    const bedingteFelder = [
+      ['teilnahmefristKT',zweistufig], ['angebotsaufforderungTermin',zweistufig],
+      ['wartefristKT',wartepflicht], ['versandBieterinformation',wartepflicht],
+      ['besondereZugangsbedingungen', Boolean(profil.zugangsbedingungen)],
+      ['elektronischeBekanntmachung', Boolean(profil.bekanntmachungElektronisch && verfahren.teilnahmefrist)],
+      ['dringlichkeitTeilnahme', kern.dringlichkeitGetrennt(profil, verfahren)],
+      ['wartepflichtAusnahme', Boolean(verfahren.wartepflichtAusnahme && wartepflicht)],
+    ];
+    for(const [name,sichtbar] of bedingteFelder) {
       const f=sichtInventar.find(f=>f.selector===`[name="${name}"]`);bestaetige(f,'Feld im Messinventar fehlt.');verlange(f.sichtbar===sichtbar&&f.gesperrt===!sichtbar,'Bedingtes Feld passt nicht zum Verfahren.',{name,sichtbar,gemessen:f});
     }
     const verhandlung=['verhandlung_mit_tnw','verhandlung_ohne_tnw'].includes(art);

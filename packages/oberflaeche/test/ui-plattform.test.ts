@@ -124,14 +124,16 @@ describe('Initialisierung und Speicher über die Plattform', () => {
     projekt.rechenkernVersion = '1.9.0'; projekt.rechtsstand = 'Juli 2026'; projekt.rechtsstandDatum = '2026-07-17';
     const env = vorbereiten(); env.start(); await warten();
     env.auswaehlen(JSON.stringify(projekt)); await warten();
-    expect(env.el('project-file-meta').textContent).toBe('Projektdatei: Rechenkern 1.9.0 · Rechtsstand: Juli 2026');
-    expect(env.el('project-file-meta').classList.contains('project-file-meta--migration')).toBe(false);
-    expect(env.el('result-regelstand').textContent).toBe('Regelversion: 1.9.1 · Rechtsstand: Oktober 2026 (2026-10-22)');
+    expect(env.el('project-file-meta').textContent).toContain('Projektdatei: Rechenkern 1.9.0 · Rechtsstand: Juli 2026');
+    expect(env.el('project-file-meta').textContent).toContain('Rechenkern 1.10.0 unterscheidet weitere Optionen');
+    expect(env.el('project-file-meta').textContent).not.toContain('neue Standardwerte für Versand-');
+    expect(env.el('project-file-meta').classList.contains('project-file-meta--migration')).toBe(true);
+    expect(env.el('result-regelstand').textContent).toBe('Regelversion: 1.10.0 · Rechtsstand: November 2026 (2026-11-28)');
     expect(env.el('result-warnings').textContent).toContain('Ausgabe 2026');
     expect(env.el('result-warnings').textContent).toContain(vob2026Hinweis);
     const gespeichert = JSON.parse(env.gespeichert()!);
-    expect(gespeichert.rechenkernVersion).toBe('1.9.1');
-    expect(gespeichert.rechtsstandDatum).toBe('2026-10-22');
+    expect(gespeichert.rechenkernVersion).toBe('1.10.0');
+    expect(gespeichert.rechtsstandDatum).toBe('2026-11-28');
     expect(gespeichert.input.bekanntmachung).toBe(projekt.input.bekanntmachung);
   });
 
@@ -184,6 +186,351 @@ describe('Initialisierung und Speicher über die Plattform', () => {
     env.aendern('projektname', 'Zweiter Versuch'); await vi.advanceTimersByTimeAsync(350);
     expect(JSON.parse(env.gespeichert()!).input.projekt.projektname).toBe('Zweiter Versuch');
     expect(env.el('storage-status').textContent).toContain('gespeichert');
+  });
+});
+
+describe('Formularstand der Projektdatei', () => {
+  it.each([
+    ['vgv', 'verhandlung_mit_tnw', 'besondereZugangsbedingungen'],
+    ['vsvgv', 'nicht_offen_mit_tnw', 'elektronischeBekanntmachung'],
+    ['vgv', 'verhandlung_ohne_tnw', 'wartepflichtAusnahme'],
+    ['vob_a_1', 'offen', 'ortsbegehung'],
+  ] as const)('erhält Formular, Plan und Folgeaktion über Speichern und Laden (%s, %s)', async (ordnung, verfahren, option) => {
+    const env = vorbereiten(); env.start(); await warten();
+    env.aendern('vergabeordnung', ordnung, 'change');
+    env.aendern('verfahrensart', verfahren, 'change');
+    env.aendern('angebotsfristKT', '17');
+    env.aendern('bindefristTage', '44');
+    env.aendern('projektname', 'Terminprobe', 'change');
+    const umschalten = () => {
+      const feld = env.feld(option);
+      expect(feld.disabled).toBe(false);
+      feld.checked = !feld.checked;
+      env.senden(feld, 'change');
+    };
+    const stand = () => ({
+      felder: env.root.querySelectorAll('input,select').filter(f => f.name && !f.disabled).map(f => [f.name, f.value, f.checked]),
+      tabelle: env.el('schedule-table-body').textContent,
+      phasen: env.el('timeline').textContent,
+      warnungen: env.el('result-warnings').textContent,
+      bindefrist: env.el('result-bindefrist').textContent,
+    });
+    await vi.advanceTimersByTimeAsync(350);
+    const json = env.gespeichert()!;
+    const datei = JSON.parse(json);
+    expect(datei.input).toMatchObject({ vergabeordnung: ordnung, verfahrensart: verfahren,
+      fristen: { angebotsfristKT: 17, bindefrist: { tage: 44 } }, projekt: { projektname: 'Terminprobe' } });
+    expect(datei.formular).toEqual({ eigeneEingaben: ['angebotsfristKT', 'bindefristTage'], bindefristArt: 'tage' });
+    expect(kern.parseProjektDatei(json).ok).toBe(true);
+    env.click('save-json'); await warten();
+    expect(JSON.parse(new TextDecoder().decode(env.exportieren.mock.calls[0]![0].bytes))).toEqual(datei);
+    const vorher = stand();
+    umschalten();
+    const direkt = stand();
+    env.auswaehlen(json); await warten();
+    expect(stand()).toEqual(vorher);
+    expect(env.gespeichert()).toBe(json);
+    env.aendern('vergabeordnung', 'uvgo', 'change');
+    env.aendern('bindefristArt', 'termin', 'change');
+    env.auswaehlen(json); await warten();
+    expect(stand()).toEqual(vorher);
+    env.auswaehlen(env.gespeichert()!); await warten();
+    expect(stand()).toEqual(vorher);
+    expect(env.gespeichert()).toBe(json);
+    umschalten();
+    expect(stand()).toEqual(direkt);
+  });
+
+  it('nennt bei den weiteren Angebotsrunden die Wirkung eines leeren Feldes im gewählten Verfahren', async () => {
+    const env = vorbereiten(); env.start(); await warten();
+    const hinweis = (name: string) => env.root.querySelector(`[data-${name}-hinweis]`)!.textContent;
+    const runden = () => new Set(env.el('schedule-table-body').textContent.match(/Abgabe der (optimierten|finalen) Angebote/g) ?? []).size;
+    const setze = (optimiert: string, final: string) => {
+      env.aendern('optimiertesAngebotKT', optimiert, 'change'); env.aendern('finalesAngebotKT', final, 'change');
+    };
+    env.aendern('verfahrensart', 'verhandlung_mit_tnw', 'change');
+    expect(hinweis('optimiert')).toBe('Standard: 10 — 0 eintragen, wenn keine weitere Angebotsrunde geplant ist; ein leeres Feld rechnet mit dem Standard. Gibt es nur diese weitere Runde, heißt sie im Ergebnis „finale Angebote“.');
+    expect(hinweis('final')).toBe('Standard: 10 — 0 eintragen, wenn keine finale Angebotsrunde geplant ist; ein leeres Feld rechnet mit dem Standard.');
+    expect([env.feld('optimiertesAngebotKT').value, env.feld('finalesAngebotKT').value]).toEqual(['10', '10']);
+    expect(runden()).toBe(2);
+    setze('', '');
+    expect(runden()).toBe(2);
+    setze('0', '0');
+    expect(runden()).toBe(0);
+    env.aendern('verfahrensart', 'verhandlung_ohne_tnw', 'change');
+    expect(hinweis('optimiert')).toBe('Standard: 10 — 0 eintragen oder leer lassen, wenn keine weitere Angebotsrunde geplant ist. Gibt es nur diese weitere Runde, heißt sie im Ergebnis „finale Angebote“.');
+    expect(hinweis('final')).toBe('Standard: 10 — 0 eintragen oder leer lassen, wenn keine finale Angebotsrunde geplant ist.');
+    expect([env.feld('optimiertesAngebotKT').value, env.feld('finalesAngebotKT').value]).toEqual(['10', '10']);
+    expect(runden()).toBe(2);
+    setze('', '');
+    expect(runden()).toBe(0);
+    setze('0', '0');
+    expect(runden()).toBe(0);
+  });
+
+  it('führt bei getrennten Optionen nur abhängige Vorschläge nach und schützt eigene, auch wertgleiche Eingaben', async () => {
+    const env = vorbereiten(); env.start(); await warten();
+    env.aendern('verfahrensart', 'verhandlung_mit_tnw', 'change');
+    const setze = (name: string, an: boolean) => {
+      env.feld(name).checked = an; env.senden(env.feld(name), 'change');
+    };
+    const angebot = env.feld('angebotsfristKT').value;
+    env.aendern('angebotsfristKT', angebot);
+    env.aendern('finalesAngebotKT', '0', 'change');
+    setze('dringlichkeitTeilnahme', true);
+    expect(env.feld('teilnahmefristKT').value).toBe('15');
+    setze('besondereZugangsbedingungen', true);
+    expect(env.feld('angebotsfristKT').value).toBe(angebot);
+    expect(env.feld('finalesAngebotKT').value).toBe('0');
+    expect(env.root.querySelector('[data-zugang-hinweis]')!.textContent).toContain('fünf Tage');
+    setze('dringlichkeit', true);
+    expect(env.root.querySelector('[data-zugang-hinweis]')!.textContent).toContain('keine Verlängerung');
+    expect(env.feld('angebotsfristKT').value).toBe(angebot);
+    env.aendern('vergabeordnung', 'vob_a_1', 'change');
+    expect(env.feld('bindefristTage').value).toBe('30');
+    env.aendern('bindefristTage', '30');
+    env.aendern('vergabeordnung', 'vgv', 'change');
+    expect(env.feld('bindefristTage').value).toBe('30');
+    expect(env.feld('besondereZugangsbedingungen').checked).toBe(false);
+    await vi.advanceTimersByTimeAsync(350);
+    expect(JSON.parse(env.gespeichert()!).formular.eigeneEingaben).toEqual(['bindefristTage']);
+  });
+
+  it.each([['19', '3', '19', '3'], ['366', '501', '366', '501'], ['-1', '3651', '15', '0']])(
+    'behält beim Wiedereinblenden nur dateifähige Werte (%s KT, %s AT)', async (warte, versand, neuesWarten, neuerVersand) => {
+      const env = vorbereiten(); env.start(); await warten();
+      env.aendern('verfahrensart', 'verhandlung_ohne_tnw', 'change');
+      env.aendern('versandBieterinformation', 'postalisch', 'change');
+      expect(env.feld('wartefristKT').value).toBe('15');
+      env.aendern('wartefristKT', warte);
+      env.aendern('infoVersandAT', versand);
+      const ausnahme = env.feld('wartepflichtAusnahme');
+      ausnahme.checked = true; env.senden(ausnahme, 'change');
+      await vi.advanceTimersByTimeAsync(350);
+      const gespeichert = JSON.parse(env.gespeichert()!);
+      expect(gespeichert.input.optionen.wartepflichtAusnahme).toBe(true);
+      expect(gespeichert.input.interneFristen.infoVersandAT).toBeUndefined();
+      expect(gespeichert.input.fristen.wartefristKT).toBeUndefined();
+      expect(gespeichert.formular.eigeneEingaben).not.toContain('wartefristKT');
+      ausnahme.checked = false; env.senden(ausnahme, 'change');
+      expect(env.feld('wartefristKT').value).toBe(neuesWarten);
+      expect(env.feld('infoVersandAT').value).toBe(neuerVersand);
+    });
+
+  it('lädt leere Vorschlagsfelder, einen festen Endtermin ohne Datum und bereinigte Projekttexte', async () => {
+    const env = vorbereiten(); env.start(); await warten();
+    env.aendern('bindefristArt', 'termin', 'change');
+    env.aendern('angebotsfristKT', '');
+    env.aendern('projektname', '  Projekt  ');
+    await vi.advanceTimersByTimeAsync(350);
+    const gespeichert = JSON.parse(env.gespeichert()!);
+    expect(gespeichert.formular).toEqual({ eigeneEingaben: ['angebotsfristKT'], bindefristArt: 'termin' });
+    gespeichert.input.projekt.projektname = '  Projekt  ';
+    env.auswaehlen(JSON.stringify(gespeichert)); await warten();
+    expect(env.feld('projektname').value).toBe('Projekt');
+    expect(env.feld('angebotsfristKT').value).toBe('');
+    expect(env.feld('bindefristArt').value).toBe('termin');
+    expect(env.el('result-bindefrist').hidden).toBe(true);
+    expect(JSON.parse(env.gespeichert()!).input.fristen.bindefrist).toBeUndefined();
+  });
+
+  it.each([
+    ['vgv', 'dringlichkeit', 'dringlichkeitTeilnahme', true],
+    ['vsvgv', 'elektronischeAbgabe', 'elektronischeBekanntmachung', false],
+  ] as const)('übernimmt bei Altdateien den gemeinsamen Schalter für %s', async (ordnung, vorher, getrennt, wert) => {
+    const input = beispiel({ vergabeordnung: ordnung, verfahrensart: 'nicht_offen_mit_tnw' });
+    input.optionen[vorher] = wert;
+    const datei = kern.erstelleProjektDatei(input, zeit.zeitpunkt);
+    datei.rechenkernVersion = '1.9.1';
+    const env = vorbereiten(JSON.stringify(datei)); env.start(); await warten();
+    expect(env.feld(getrennt).checked).toBe(wert);
+    env.click('save-json'); await warten();
+    expect(JSON.parse(new TextDecoder().decode(env.exportieren.mock.calls[0]![0].bytes)).input.optionen[getrennt]).toBe(wert);
+  });
+
+  it.each(Object.keys(kern.VERGABEORDNUNGEN))('plant in %s ohne Teilnahmewettbewerb leere oder abgewählte Runden nicht ein', async ordnung => {
+    const env = vorbereiten(); env.start(); await warten();
+    env.aendern('vergabeordnung', ordnung, 'change');
+    env.aendern('verfahrensart', 'verhandlung_ohne_tnw', 'change');
+    for (const wert of ['', '0']) {
+      for (const name of ['optimiertesAngebotKT', 'finalesAngebotKT']) {
+        expect(env.feld(name).disabled).toBe(false);
+        env.aendern(name, wert, 'change');
+      }
+      const plan = env.el('schedule-table-body').textContent;
+      expect(plan).toContain('Angebotsabgabe');
+      expect(plan).not.toContain('Abgabe der optimierten Angebote');
+      expect(plan).not.toContain('Abgabe der finalen Angebote');
+    }
+  });
+
+  it('zeigt und entsperrt die vier Optionskarten genau in den zugehörigen Verfahren', async () => {
+    const env = vorbereiten(); env.start(); await warten();
+    expect(env.root.querySelectorAll('.check-card').map(karte => karte.querySelector('input')!.name)).toEqual([
+      'elektronischeBekanntmachung', 'elektronischeAbgabe', 'besondereZugangsbedingungen', 'ortsbegehung',
+      'dringlichkeitTeilnahme', 'dringlichkeit', 'wartepflichtAusnahme', 'teststellungAktiv',
+      'praesentationAktiv', 'verhandlungRunde1Aktiv', 'verhandlungRunde2Aktiv',
+    ]);
+    for (const ordnung of Object.keys(kern.VERGABEORDNUNGEN) as kern.Vergabeordnung[]) {
+      env.aendern('vergabeordnung', ordnung, 'change');
+      for (const art of kern.verfahrenFuer(ordnung)) {
+        env.aendern('verfahrensart', art, 'change');
+        const tnw = art === 'nicht_offen_mit_tnw' || art === 'verhandlung_mit_tnw';
+        const erwartet = {
+          besondereZugangsbedingungen: ['vgv', 'vob_a_eu', 'sektvo'].includes(ordnung),
+          dringlichkeitTeilnahme: ['vgv', 'vob_a_eu'].includes(ordnung) && tnw,
+          elektronischeBekanntmachung: ordnung === 'vsvgv' && tnw,
+          wartepflichtAusnahme: ['vgv', 'vob_a_eu', 'sektvo', 'vsvgv'].includes(ordnung) && art === 'verhandlung_ohne_tnw',
+        };
+        for (const [name, sichtbar] of Object.entries(erwartet)) {
+          const feld = env.feld(name);
+          expect(feld.closest('label')!.hidden, `${ordnung}/${art}/${name}`).toBe(!sichtbar);
+          expect(feld.disabled).toBe(!sichtbar);
+          if (!sichtbar) expect(feld.checked).toBe(feld.defaultChecked);
+        }
+      }
+    }
+  });
+
+  it('übernimmt aus einer Altdatei nur die für das geladene Verfahren speicherbaren Angaben', async () => {
+    const input = beispiel({ vergabeordnung: 'uvgo', verfahrensart: 'offen', angebotsaufforderung: '2027-01-15' });
+    input.optionen.praesentation = { aktiv: false, dauerAT: 2 };
+    Object.assign(input.interneFristen, { infoVersandAT: 3, einladungVersandAT: 4, vuAnpassungRunde1AT: 5,
+      vuAnpassungRunde2AT: 6, teilnahmeBewertungAT: 7, zwischenbewertungAT: 8 });
+    Object.assign(input.fristen!, { teilnahmefristKT: 18, wartefristKT: 21, bewerberfragenVorTeilnahmeKT: 9,
+      optimiertesAngebotKT: 12, finalesAngebotKT: 13 });
+    const env = vorbereiten(JSON.stringify(kern.erstelleProjektDatei(input, zeit.zeitpunkt))); env.start(); await warten();
+    for (const name of ['angebotsaufforderungTermin', 'bewerberfragenVorTeilnahmeKT', 'optimiertesAngebotKT',
+      'finalesAngebotKT', 'infoVersandAT', 'einladungVersandAT', 'vuAnpassungRunde1AT', 'vuAnpassungRunde2AT',
+      'teilnahmeBewertungAT', 'zwischenbewertungAT', 'teilnahmefristKT', 'wartefristKT']) {
+      expect(env.feld(name).value, name).toBe(env.feld(name).defaultValue);
+    }
+    expect(env.feld('kunde').value).toBe('Beispiel & Partner <Test>');
+    expect(env.feld('vergabenummer').value).toBe('TEST-2026/01');
+  });
+
+  it('erhält leere Runden- und Fragefelder beim erneuten Laden des aktuellen Formulars', async () => {
+    const env = vorbereiten(); env.start(); await warten();
+    env.aendern('verfahrensart', 'verhandlung_mit_tnw', 'change');
+    const felder = ['optimiertesAngebotKT', 'finalesAngebotKT', 'bewerberfragenVorTeilnahmeKT'];
+    for (const name of felder) env.aendern(name, '', 'change');
+    await vi.advanceTimersByTimeAsync(350);
+    const plan = env.el('schedule-table-body').textContent;
+    env.auswaehlen(env.gespeichert()!); await warten();
+    for (const name of felder) expect(env.feld(name).value).toBe('');
+    expect(env.el('schedule-table-body').textContent).toBe(plan);
+  });
+
+  it('speichert ein Projekt mit abgewählter Teststellung trotz ungültiger Restdauer lesbar', async () => {
+    const env = vorbereiten(); env.start(); await warten();
+    env.feld('teststellungAktiv').checked = true;
+    env.senden(env.feld('teststellungAktiv'), 'change');
+    env.aendern('teststellungDauerAT', '-1');
+    env.feld('teststellungAktiv').checked = false;
+    env.senden(env.feld('teststellungAktiv'), 'change');
+    env.aendern('projektname', 'Ohne Teststellung');
+    await vi.advanceTimersByTimeAsync(350);
+    const datei = JSON.parse(env.gespeichert()!);
+    expect(datei.input.projekt.projektname).toBe('Ohne Teststellung');
+    expect(datei.input.optionen.teststellung.dauerAT).toBe(Number(env.feld('teststellungDauerAT').defaultValue));
+    expect(kern.parseProjektDatei(env.gespeichert()!).ok).toBe(true);
+  });
+
+  it('fokussiert nach dem Berechnen den Plan oder den festen Startkonflikt', async () => {
+    const env = vorbereiten(); env.start(); await warten();
+    env.aendern('wartefristKT', '1');
+    env.senden(env.el('schedule-form'), 'submit');
+    expect(env.dokument.activeElement).toBe(env.el('results-heading'));
+    expect(env.el('result-warnings').textContent).toContain('Die Folgen eines Verstoßes gegen § 134 GWB regelt § 135 Abs. 1 Nr. 1 GWB.');
+    env.aendern('verfahrensart', 'nicht_offen_mit_tnw', 'change');
+    env.aendern('angebotsaufforderungTermin', zeit.kalendertag, 'change');
+    env.senden(env.el('schedule-form'), 'submit');
+    expect(env.el('result-konflikte').hidden).toBe(false);
+    expect(env.dokument.activeElement).toBe(env.el('result-konflikte'));
+  });
+
+  it('exportiert die letzte Eingabe auch vor change und schützt den letzten Stand ohne Startdatum', async () => {
+    const env = vorbereiten(); env.start(); await warten();
+    env.aendern('projektname', 'Noch im Textfeld');
+    env.click('save-json'); await warten();
+    const datei = JSON.parse(new TextDecoder().decode(env.exportieren.mock.calls[0]![0].bytes));
+    expect(datei.input.projekt.projektname).toBe('Noch im Textfeld');
+    const letzterStand = env.gespeichert();
+    env.aendern('bekanntmachung', '');
+    env.click('save-json'); await vi.advanceTimersByTimeAsync(350);
+    expect(env.exportieren).toHaveBeenCalledTimes(1);
+    expect(env.gespeichert()).toBe(letzterStand);
+    expect(env.el('storage-status').textContent).toContain('Nicht gespeichert');
+    expect(env.el('export-message').textContent).toContain('Projekt nicht exportiert');
+  });
+
+  it('lädt dieselbe VgV-Datei aus VgV und UVgO mit denselben Feldern und Terminen', async () => {
+    const env = vorbereiten(); env.start(); await warten();
+    const datei = kern.erstelleProjektDatei(beispiel(), zeit.zeitpunkt);
+    datei.input.interneFristen.infoVersandAT = 501;
+    const stand = () => ({
+      felder: env.root.querySelectorAll('input,select').map(f => [f.name, f.value, f.checked, f.disabled]),
+      plan: env.el('schedule-table-body').textContent,
+      datei: env.gespeichert(),
+    });
+    env.auswaehlen(JSON.stringify(datei)); await warten();
+    const ausVgv = stand();
+    expect(env.feld('infoVersandAT').value).toBe('501');
+    env.aendern('vergabeordnung', 'uvgo', 'change');
+    env.auswaehlen(JSON.stringify(datei)); await warten();
+    expect(stand()).toEqual(ausVgv);
+  });
+
+  it('verwirft beim Laden einer älteren UVgO-Datei die gegenstandslose Versandzeit von drei Arbeitstagen', async () => {
+    const env = vorbereiten(); env.start(); await warten();
+    env.aendern('bekanntmachung', '2026-11-30', 'change');
+    env.aendern('vergabeordnung', 'uvgo', 'change');
+    await vi.advanceTimersByTimeAsync(350);
+    const alt: kern.ProjektDatei = JSON.parse(env.gespeichert()!);
+    delete alt.formular;
+    alt.rechenkernVersion = '1.9.1';
+    alt.input.interneFristen.infoVersandAT = 3;
+    alt.input.optionen.versandBieterinformation = 'postalisch';
+    alt.input.fristen!.wartefristKT = 21;
+    env.aendern('vergabeordnung', 'sektvo', 'change');
+    env.auswaehlen(JSON.stringify(alt)); await warten();
+    expect(env.feld('infoVersandAT').value).toBe('0');
+    const normalisiert = env.gespeichert()!;
+    expect(JSON.parse(normalisiert).input.interneFristen.infoVersandAT).toBeUndefined();
+    env.aendern('vergabeordnung', 'vgv', 'change');
+    const direkt = env.el('schedule-table-body').textContent;
+    expect(env.feld('wartefristKT').value).toBe('15');
+    expect(env.feld('infoVersandAT').value).toBe('0');
+    env.auswaehlen(normalisiert); await warten();
+    env.aendern('vergabeordnung', 'vgv', 'change');
+    expect(env.el('schedule-table-body').textContent).toBe(direkt);
+    await vi.advanceTimersByTimeAsync(350);
+    const neu: kern.ProjektDatei = JSON.parse(env.gespeichert()!);
+    const zuschlag = () => kern.calculateSchedule(neu.input).meilensteine.find(m => m.id === 'zuschlag')!.datum;
+    expect(zuschlag()).toBe('2027-02-11');
+    neu.input.interneFristen.infoVersandAT = 3;
+    expect(zuschlag()).toBe('2027-02-16');
+  });
+
+  it('plant leere Angebotsrunden wie zehn Kalendertage und wählt jede Runde mit null ab', async () => {
+    const env = vorbereiten(); env.start(); await warten();
+    env.aendern('verfahrensart', 'verhandlung_mit_tnw', 'change');
+    const runden = ['optimiertesAngebotKT', 'finalesAngebotKT'];
+    const plan = () => env.el('schedule-table-body').textContent;
+    for (const name of runden) {
+      expect(env.feld(name).getAttribute('min')).toBe('0');
+      expect(env.feld(name).value).toBe('10');
+    }
+    const mitZehn = plan();
+    expect(mitZehn).toContain('Abgabe der optimierten Angebote');
+    expect(mitZehn).toContain('Abgabe der finalen Angebote');
+    for (const name of runden) env.aendern(name, '', 'change');
+    expect(plan()).toBe(mitZehn);
+    env.aendern('finalesAngebotKT', '0', 'change');
+    expect(plan()).not.toContain('Abgabe der optimierten Angebote');
+    expect(plan()).toContain('Abgabe der finalen Angebote');
+    env.aendern('optimiertesAngebotKT', '0', 'change');
+    expect(plan()).not.toContain('Abgabe der finalen Angebote');
   });
 });
 

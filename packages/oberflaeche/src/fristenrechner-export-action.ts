@@ -1,6 +1,6 @@
 import { PlattformFehler, type AusgabeDatei, type AusgabeFormat, type AusgabeWeg, type RechnerOptionen, type ExportZeit } from './plattform';
-import { projektAlsDatei } from './projekt-datei';
-import type { ScheduleInput, ScheduleResult } from '@baremos/fristenrechner-kern';
+import { projektAlsDatei, UngueltigeProjekteingabe } from './projekt-datei';
+import type { ProjektDatei, ScheduleInput, ScheduleResult } from '@baremos/fristenrechner-kern';
 
 export type ScheduleExportKind = 'excel' | 'pdf';
 
@@ -32,9 +32,10 @@ export async function runDateiAusgabe(
   weg: AusgabeWeg,
   button: HTMLButtonElement,
   message: HTMLElement,
-  erfassen: () => { input: ScheduleInput; result?: ScheduleResult; zeit: ExportZeit },
+  erfassen: () => { input: ScheduleInput; formular?: ProjektDatei['formular']; result?: ScheduleResult; zeit: ExportZeit },
   optionen: RechnerOptionen,
   istAktiv: () => boolean = () => true,
+  beiUngueltigerEingabe?: () => void,
 ): Promise<void> {
   const copy = labels[kind];
   const vorher = message.textContent;
@@ -44,10 +45,10 @@ export async function runDateiAusgabe(
   let transport = false;
   try {
     // Vor dem ersten await festhalten: spätere Eingaben gehören zum nächsten Auftrag.
-    const { input, result, zeit } = erfassen();
+    const { input, formular, result, zeit } = erfassen();
     let datei: AusgabeDatei;
     if (kind === 'projekt') {
-      datei = projektAlsDatei(input, zeit);
+      datei = projektAlsDatei(input, zeit, formular);
     } else {
       if (!result) throw new Error('Ein berechneter Terminplan fehlt.');
       if (kind === 'excel') {
@@ -73,7 +74,8 @@ export async function runDateiAusgabe(
     }
   } catch (error) {
     if (istAktiv()) {
-      message.textContent = !transport && error instanceof PlattformFehler && error.code === 'zu-gross'
+      if (error instanceof UngueltigeProjekteingabe && !transport) beiUngueltigerEingabe?.();
+      message.textContent = !transport && (error instanceof UngueltigeProjekteingabe || (error instanceof PlattformFehler && error.code === 'zu-gross'))
         ? error.message
         : transport
           ? optionen.texte.ausgabeFehler?.[weg]?.[kind]
