@@ -4,12 +4,16 @@
 
 ## Hinweis
 Alle Fristvorschläge sind Praxiswerte: Die UVgO kennt keine numerischen Mindestfristen, verlangt aber angemessene Fristen (§ 13 Abs. 1 UVgO). Stellt der Auftraggeber vor Ablauf der Angebotsfrist zusätzliche wesentliche Informationen bereit oder ändert er die Vergabeunterlagen wesentlich, sind die Fristen, soweit erforderlich, angemessen zu verlängern (§ 13 Abs. 4 UVgO).
+Ausnahme von der Informations- und Wartepflicht gewählt: Der Plan enthält keine Bieterinformation und keine Wartefrist. § 134 Abs. 3 Satz 1 GWB lässt die Pflicht entfallen, wenn das Verhandlungsverfahren ohne Teilnahmewettbewerb wegen besonderer Dringlichkeit gerechtfertigt ist (Nr. 1) oder eine Leistung bei der Nutzung einer Rahmenvereinbarung oder eines dynamischen Beschaffungssystems vergeben werden soll (Nr. 2). Ob die Voraussetzungen vorliegen, prüft die Vergabestelle.
 Beschleunigtes Verfahren: Die verkürzten Fristen setzen eine hinreichend begründete Dringlichkeit voraus — Begründung im Vergabevermerk dokumentieren.
 Beschleunigtes Verfahren: Die verkürzten Fristen setzen eine hinreichend begründete Dringlichkeit voraus — Begründung im Vergabevermerk dokumentieren. Die Voraussetzung ist für Teilnahme- und Angebotsfrist je gesondert zu prüfen.
 Beschränkte Ausschreibung ohne Teilnahmewettbewerb: Im Regelfall richtet sich die Zulässigkeit nach § 8 Abs. 3 UVgO; für verteidigungs- oder sicherheitsspezifische Aufträge gilt die Sonderregel des § 51 Abs. 1 UVgO. Zulässigkeitsgrund dokumentieren. Grundsätzlich sind mindestens drei Unternehmen zur Angebotsabgabe aufzufordern (§ 11 Abs. 1 UVgO).
 Beschränkte Ausschreibung ohne Teilnahmewettbewerb: zulässig bis zur Wertgrenze für den Auftragswert der Bauleistung ohne Umsatzsteuer (§ 3a Abs. 2 Satz 1 Nr. 1 VOB/A) oder in den Fällen des § 3a Abs. 2 Satz 1 Nr. 2 und 3 VOB/A (Stand TT.MM.JJJJ); Zulässigkeitsgrund dokumentieren.
+Besondere Zugangsbedingungen für die Vergabeunterlagen: Bei hinreichend begründeter Dringlichkeit (§ 15 Abs. 3 VgV) verlängert sich die Angebotsfrist nicht (§ 41 Abs. 2 und 3 VgV).
+Besondere Zugangsbedingungen für die Vergabeunterlagen: Fristvorschlag und Mindestfrist enthalten die Verlängerung um 5 KT (§ 41 Abs. 2 und 3 VgV). Die Verlängerung wegen Maßnahmen zum Schutz der Vertraulichkeit entfällt, wenn die Maßnahme ausschließlich in der Abgabe einer Verschwiegenheitserklärung besteht (§ 41 Abs. 3 Satz 2 VgV); die Verlängerung wegen der Übermittlung auf einem anderen Weg (§ 41 Abs. 2 VgV) bleibt davon unberührt. Ob ein Fall des § 41 Abs. 2 oder 3 VgV vorliegt, prüft die Vergabestelle.
 Bindefrist: Sie beginnt mit dem Ablauf der Angebotsfrist und soll 30 Kalendertage nur in begründeten Fällen überschreiten (§ 10 Abs. 4 und 5 VOB/A).
 Der geplante Zuschlag (TT.MM.JJJJ) liegt nach dem Ende der Bindefrist (TT.MM.JJJJ). Fristen und weiteres Vorgehen prüfen.
+Die Ausnahme von der Informations- und Wartepflicht (§ 134 Abs. 3 Satz 1 GWB) ist im Rechner für diese Verfahrensart nicht vorgesehen — die Wartefrist bleibt eingeplant.
 Die Bindefrist (TT.MM.JJJJ) endet vor der letzten Angebotsabgabe (TT.MM.JJJJ) — Endtermin prüfen.
 Die KonzVgV sieht für diese Verfahrensart keine gesonderten Dringlichkeitsfristen vor — die Fristwerte bleiben unverändert.
 Die SektVO sieht für diese Verfahrensart keine gesonderten Dringlichkeitsfristen vor — die Fristwerte bleiben unverändert.
@@ -24,6 +28,8 @@ Die Verfahrensart „beschraenkt_ohne_tnw" ist in der VgV nicht vorgesehen.
 Die Verfahrensart „nicht_offen_mit_tnw" ist in der KonzVgV nicht vorgesehen.
 Die Verfahrensart „offen" ist in der VSVgV nicht vorgesehen.
 Die Verfahrensart „verhandlung_mit_tnw" ist in der VOB/A nicht vorgesehen.
+Dringlichkeit bei der Angebotsfrist: Die verkürzte Mindestfrist (§ 16 Abs. 7 VgV) setzt eine hinreichend begründete Dringlichkeit voraus — Begründung im Vergabevermerk dokumentieren. Für die Teilnahmefrist gilt die reguläre Mindestfrist.
+Dringlichkeit bei der Teilnahmefrist: Die verkürzte Mindestfrist (§ 16 Abs. 3 VgV) setzt eine hinreichend begründete Dringlichkeit voraus — Begründung im Vergabevermerk dokumentieren. Für die Angebotsfrist gilt die reguläre Mindestfrist.
 Dringlichkeit: Der Rechner setzt den Fristvorschlag auf 10 KT. Das ist ein Praxisvorschlag, keine gesetzliche Dringlichkeitsfrist; die Frist muss angemessen bleiben.
 Dringlichkeit: Der Rechner setzt den Fristvorschlag auf 10 KT. Die Untergrenze von 10 KT (§ 10 Abs. 1 Satz 1 VOB/A) bleibt unverändert; der tatsächliche Zeitbedarf für die Angebotsbearbeitung ist zu berücksichtigen.
 Dringlichkeit: Der Rechner setzt den Fristvorschlag auf 10 KT. Die Untergrenze von 10 KT (§ 10c EU Abs. 2 VOB/A) bleibt unverändert; der tatsächliche Zeitbedarf für die Angebotsbearbeitung ist zu berücksichtigen.
@@ -32,6 +38,7 @@ Freihändige Vergabe: zulässig bis zur Wertgrenze für den Auftragswert ohne Um
 Für das nicht offene Verfahren nach § 15 SektVO ist in diesem Profil keine Verhandlungsrunde voreingestellt.
 Für das offene Verfahren nach § 14 SektVO ist in diesem Profil keine Verhandlungsrunde voreingestellt.
 KonzVgV: Das Vergabeverfahren ist frei gestaltbar (§ 12 Abs. 1 KonzVgV, ein- oder mehrstufig); Verhandlungen sind zulässig (§ 12 Abs. 2 KonzVgV) — Konzessionsgegenstand, Mindestanforderungen und Zuschlagskriterien dürfen dabei nicht geändert werden. Die Wartefrist gilt über § 154 Nr. 4 i. V. m. § 134 GWB.
+Ortsbesichtigung: Der Fristvorschlag enthält 5 zusätzliche Kalendertage als Praxiswert, auch bei Dringlichkeit. Welche Zeit die Besichtigung oder Einsichtnahme erfordert, ist im Einzelfall zu bemessen (§ 20 Abs. 2 VgV).
 Ortsbesichtigung: Der Fristvorschlag enthält 5 zusätzliche Kalendertage als Praxiswert. Welche Zeit die Besichtigung oder Einsichtnahme erfordert, ist im Einzelfall zu bemessen (§ 10 Abs. 1 Satz 2 VOB/A).
 Ortsbesichtigung: Der Fristvorschlag enthält 5 zusätzliche Kalendertage als Praxiswert. Welche Zeit die Besichtigung oder Einsichtnahme erfordert, ist im Einzelfall zu bemessen (§ 10 EU Abs. 2 VOB/A).
 Ortsbesichtigung: Der Fristvorschlag enthält 5 zusätzliche Kalendertage als Praxiswert. Welche Zeit die Besichtigung oder Einsichtnahme erfordert, ist im Einzelfall zu bemessen (§ 13 Abs. 3 UVgO).
@@ -132,9 +139,11 @@ Verhandlungsphase
 Zuschlag
 
 ## Rechenweg
+Am Tag der internen Zuschlagsentscheidung möglich — gewählte Ausnahme: Die Informations- und Wartepflicht entfällt nach § 134 Abs. 3 Satz 1 GWB.
 Am Tag der internen Zuschlagsentscheidung möglich — unterhalb der EU-Schwellenwerte gilt die Informations- und Wartepflicht des § 134 GWB nicht; landesrechtliche Informations-/Wartepflichten sind gesondert zu prüfen.
 Am Tag nach dem Ende der eingegebenen Wartefrist (TT.MM.JJJJ)
 Am Tag nach dem Ende der eingegebenen Wartefrist (TT.MM.JJJJ); auf den nächsten Arbeitstag gelegt → TT.MM.JJJJ
+Bewertung und Versand je 0 AT ergäben den TT.MM.JJJJ; die Teilnahmefrist endet erst um 24:00 Uhr dieses Tages → Versand am folgenden Arbeitstag TT.MM.JJJJ
 Dauer n Arbeitstage (Starttag zählt mit) → TT.MM.JJJJ
 Ende nach eingegebener Dauer: 5 Kalendertage, gezählt ab dem Tag nach der Absendung → TT.MM.JJJJ
 Ende nach eingegebener Dauer: 5 Kalendertage, gezählt ab dem Tag nach der Absendung → TT.MM.JJJJ; Sa/So/Feiertag → auf den nächsten Arbeitstag TT.MM.JJJJ gelegt
@@ -165,6 +174,7 @@ n Arbeitstage nach TT.MM.JJJJ → TT.MM.JJJJ (interne Bearbeitungszeit) — unve
 n Arbeitstage nach TT.MM.JJJJ → TT.MM.JJJJ (interne Bearbeitungszeit; Grundlage der Bieterpräsentation)
 n Arbeitstage nach TT.MM.JJJJ → TT.MM.JJJJ (interne Bearbeitungszeit; Voraussetzung für Präsentation, Verhandlung und die nächste Angebotsrunde)
 n Arbeitstage nach TT.MM.JJJJ → TT.MM.JJJJ (interne Bearbeitungszeit; Voraussetzung für Verhandlungsrunde 2 bzw. die finale Angebotsrunde)
+n Arbeitstage nach TT.MM.JJJJ → TT.MM.JJJJ (interne Bearbeitungszeit; die Teilnahmefrist endet erst um 24:00 Uhr dieses Tages)
 n Arbeitstage nach TT.MM.JJJJ → TT.MM.JJJJ (nächster Arbeitstag nach dem Versand der Einladung zur Bieterverhandlung (Runde 1))
 n Arbeitstage nach TT.MM.JJJJ → TT.MM.JJJJ (nächster Arbeitstag nach dem Versand der Einladung zur Bieterverhandlung (Runde 2))
 n Arbeitstage nach TT.MM.JJJJ → TT.MM.JJJJ (nächster Arbeitstag nach der Aufforderung)
@@ -221,6 +231,7 @@ n Kalendertage vor Ablauf der Angebotsfrist → TT.MM.JJJJ (Praxiswert; gesetzli
 n Kalendertage vor Ablauf der Angebotsfrist → TT.MM.JJJJ (Praxiswert; gesetzliches Minimum 4 KT, § 12a EU Abs. 3, § 10c EU Abs. 1 i. V. m. § 10b EU Abs. 6 Nr. 1 VOB/A)
 n Kalendertage vor Ablauf der Angebotsfrist → TT.MM.JJJJ (Praxiswert; gesetzliches Minimum 4 KT, § 16 Abs. 3 Nr. 1 SektVO)
 n Kalendertage vor Ablauf der Angebotsfrist → TT.MM.JJJJ (Praxiswert; gesetzliches Minimum 4 KT, § 20 Abs. 3 Satz 1 Nr. 1 VgV)
+n Kalendertage vor Ablauf der Angebotsfrist → TT.MM.JJJJ (Praxiswert; gesetzliches Minimum 4 KT, § 20 Abs. 3 Satz 1 Nr. 1 VgV; nach seinem Wortlaut gilt § 20 Abs. 3 VgV „abgesehen von den in § 41 Absatz 2 und 3 geregelten Fällen"; die Folgen der besonderen Zugangsbedingungen richten sich nach § 41 VgV)
 n Kalendertage vor Ablauf der Angebotsfrist → TT.MM.JJJJ (Praxiswert; gesetzliches Minimum 4 KT, § 20 Abs. 5 VSVgV)
 n Kalendertage vor Ablauf der Angebotsfrist → TT.MM.JJJJ (Praxiswert; gesetzliches Minimum 6 KT, § 12a EU Abs. 3 VOB/A)
 n Kalendertage vor Ablauf der Angebotsfrist → TT.MM.JJJJ (Praxiswert; gesetzliches Minimum 6 KT, § 12a EU Abs. 3, § 10b EU Abs. 6 Nr. 1 VOB/A)
@@ -228,6 +239,7 @@ n Kalendertage vor Ablauf der Angebotsfrist → TT.MM.JJJJ (Praxiswert; gesetzli
 n Kalendertage vor Ablauf der Angebotsfrist → TT.MM.JJJJ (Praxiswert; gesetzliches Minimum 6 KT, § 16 Abs. 3 Nr. 1 SektVO)
 n Kalendertage vor Ablauf der Angebotsfrist → TT.MM.JJJJ (Praxiswert; gesetzliches Minimum 6 KT, § 18 KonzVgV)
 n Kalendertage vor Ablauf der Angebotsfrist → TT.MM.JJJJ (Praxiswert; gesetzliches Minimum 6 KT, § 20 Abs. 3 Satz 1 Nr. 1 VgV)
+n Kalendertage vor Ablauf der Angebotsfrist → TT.MM.JJJJ (Praxiswert; gesetzliches Minimum 6 KT, § 20 Abs. 3 Satz 1 Nr. 1 VgV; nach seinem Wortlaut gilt § 20 Abs. 3 VgV „abgesehen von den in § 41 Absatz 2 und 3 geregelten Fällen"; die Folgen der besonderen Zugangsbedingungen richten sich nach § 41 VgV)
 n Kalendertage vor Ablauf der Angebotsfrist → TT.MM.JJJJ (Praxiswert; gesetzliches Minimum 6 KT, § 20 Abs. 5 VSVgV)
 n Kalendertage vor Ablauf der Angebotsfrist → TT.MM.JJJJ (Praxiswert; kein gesetzliches Minimum)
 n Kalendertage vor Ablauf der Angebotsfrist → TT.MM.JJJJ (Praxiswert; § 20 Abs. 5 VSVgV nennt für dieses Verhandlungsverfahren keine bezifferte Auskunftsfrist; der Abstand ist ein Planungswert)
@@ -256,6 +268,7 @@ n Kalendertage vor Ablauf der Angebotsfrist → TT.MM.JJJJ; kein Arbeitstag → 
 n Kalendertage vor Ablauf der Angebotsfrist → TT.MM.JJJJ; kein Arbeitstag → vorheriger Arbeitstag TT.MM.JJJJ, 5 Kalendertage vor Ablauf der Angebotsfrist (Praxiswert; gesetzliches Minimum 6 KT, § 20 Abs. 5 VSVgV)
 n Kalendertage vor Ablauf der Angebotsfrist → TT.MM.JJJJ; kein Arbeitstag → vorheriger Arbeitstag TT.MM.JJJJ, 5 Kalendertage vor Ablauf der Angebotsfrist (Praxiswert; kein gesetzliches Minimum)
 n Kalendertage vor Ablauf der Angebotsfrist → TT.MM.JJJJ; kein Arbeitstag → vorheriger Arbeitstag TT.MM.JJJJ, 5 Kalendertage vor Ablauf der Angebotsfrist (Praxiswert; § 20 Abs. 5 VSVgV nennt für dieses Verhandlungsverfahren keine bezifferte Auskunftsfrist; der Abstand ist ein Planungswert)
+n Kalendertage vor Ablauf der Angebotsfrist → TT.MM.JJJJ; kein Arbeitstag → vorheriger Arbeitstag TT.MM.JJJJ, 6 Kalendertage vor Ablauf der Angebotsfrist (Praxiswert; gesetzliches Minimum 6 KT, § 20 Abs. 3 Satz 1 Nr. 1 VgV)
 n Kalendertage vor Ablauf der Angebotsfrist → TT.MM.JJJJ; kein Arbeitstag → vorheriger Arbeitstag TT.MM.JJJJ, 8 Kalendertage vor Ablauf der Angebotsfrist (Praxiswert; kein gesetzliches Minimum)
 n Kalendertage vor Ablauf der Teilnahmefrist (TT.MM.JJJJ) → TT.MM.JJJJ (Praxiswert)
 n Kalendertage vor Ablauf der Teilnahmefrist (TT.MM.JJJJ) → TT.MM.JJJJ; kein Arbeitstag → vorheriger Arbeitstag TT.MM.JJJJ (Praxiswert)
@@ -285,6 +298,7 @@ n Kalendertage; die Frist beginnt am Tag nach der Absendung (§ 134 Abs. 2 Satz 
 § 15 Abs. 2 SektVO
 § 15 Abs. 2 VgV
 § 15 Abs. 2 i. V. m. Abs. 4 VgV
+§ 15 Abs. 2 i. V. m. Abs. 4 VgV, § 41 Abs. 2 und 3 VgV
 § 15 Abs. 3 VgV
 § 16 Abs. 2 VgV
 § 16 Abs. 3 VgV

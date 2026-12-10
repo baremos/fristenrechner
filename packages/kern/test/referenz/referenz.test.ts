@@ -14,12 +14,17 @@ import {
   ORDNUNGEN,
   PROFILE,
   referenzfaelle,
+  regeloptionenFaelle,
   STARTTERMINE,
   VORGABE_OPTIONEN,
 } from './raster.js';
 
 const KOPF = `# Regelversion ${REGELVERSION}, Rechtsstand ${RECHTSSTAND_DATUM}`;
-const faelle = referenzfaelle();
+const grundraster = referenzfaelle();
+const [hauptversion, nebenversion] = REGELVERSION.split('.').map(Number);
+const mitRegeloptionen = hauptversion > 1 || (hauptversion === 1 && nebenversion >= 10);
+const ergaenzung = mitRegeloptionen ? regeloptionenFaelle() : [];
+const faelle = [...grundraster, ...ergaenzung];
 const ergebnisse = faelle.map((fall) => calculateSchedule(fall.input));
 
 function datei(zeilen: readonly string[]): string {
@@ -28,10 +33,11 @@ function datei(zeilen: readonly string[]): string {
 
 describe(`Referenz der Regelversion ${REGELVERSION}`, () => {
   it('das Raster ist vollständig und eindeutig', () => {
-    expect(faelle).toHaveLength(ORDNUNGEN.length * ARTEN.length * PROFILE.length * 3 + ARTEN.length);
+    expect(ergaenzung).toHaveLength(mitRegeloptionen ? 18 : 0);
+    expect(grundraster).toHaveLength(ORDNUNGEN.length * ARTEN.length * PROFILE.length * 3 + ARTEN.length);
     expect(new Set(faelle.map((fall) => fall.id)).size).toBe(faelle.length);
     expect(new Set(faelle.map((fall) => fall.input.bundesland))).toEqual(new Set(LAENDER));
-    expect(new Set(faelle.map((fall) => fall.input.bekanntmachung))).toEqual(new Set(STARTTERMINE));
+    expect(new Set(grundraster.map((fall) => fall.input.bekanntmachung))).toEqual(new Set(STARTTERMINE));
   });
 
   it('jede Vergabeordnung liefert Termine', () => {
