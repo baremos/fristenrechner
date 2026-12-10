@@ -122,7 +122,7 @@ it('VOB/A-EU nennt Ausgabe 2026 und den Hinweis zum Veröffentlichungstag im Exc
   const xml = leseArchiv(createScheduleExcel(input, result, ZEITPUNKT, KALENDERTAG, webExportInhalt)).get('xl/worksheets/sheet1.xml')!;
   expect(xml).toContain('Ausgabe 2026');
   expect(xml).toContain(vob2026Hinweis);
-  expect(xml).toContain('November 2026 (2026-11-28)');
+  expect(xml).toContain('Dezember 2026 (2026-12-10)');
   expect(xml).toContain('1.10.0');
 });
 it('Ohne Bindefrist und Warnungen bleibt die Struktur vollständig', () => {

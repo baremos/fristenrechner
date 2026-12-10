@@ -1613,7 +1613,7 @@ describe('Veröffentlichungstag, Wartefrist und Bindefrist', () => {
 
   it('Rechtsstand im Export nennt Monat und Jahr der Regelversion', () => {
     const { rechtsstand } = calculateSchedule(basisInput());
-    expect(rechtsstand).toBe('November 2026');
+    expect(rechtsstand).toBe('Dezember 2026');
     expect(rechtsstand.length).toBeLessThanOrEqual(112);
   });
 });

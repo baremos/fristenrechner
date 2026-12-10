@@ -128,12 +128,12 @@ describe('Initialisierung und Speicher über die Plattform', () => {
     expect(env.el('project-file-meta').textContent).toContain('Rechenkern 1.10.0 unterscheidet weitere Optionen');
     expect(env.el('project-file-meta').textContent).not.toContain('neue Standardwerte für Versand-');
     expect(env.el('project-file-meta').classList.contains('project-file-meta--migration')).toBe(true);
-    expect(env.el('result-regelstand').textContent).toBe('Regelversion: 1.10.0 · Rechtsstand: November 2026 (2026-11-28)');
+    expect(env.el('result-regelstand').textContent).toBe('Regelversion: 1.10.0 · Rechtsstand: Dezember 2026 (2026-12-10)');
     expect(env.el('result-warnings').textContent).toContain('Ausgabe 2026');
     expect(env.el('result-warnings').textContent).toContain(vob2026Hinweis);
     const gespeichert = JSON.parse(env.gespeichert()!);
     expect(gespeichert.rechenkernVersion).toBe('1.10.0');
-    expect(gespeichert.rechtsstandDatum).toBe('2026-11-28');
+    expect(gespeichert.rechtsstandDatum).toBe('2026-12-10');
     expect(gespeichert.input.bekanntmachung).toBe(projekt.input.bekanntmachung);
   });
 

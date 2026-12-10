@@ -90,13 +90,13 @@ export const RECHENKERN_VERSION = REGELVERSION;
  * geprüft und bestätigt ist. Wird bei jeder fachlichen Aktualisierung und bei
  * jeder Regelprüfung ohne Änderung mitgepflegt.
  */
-export const RECHTSSTAND_DATUM: ISODate = '2026-11-28';
+export const RECHTSSTAND_DATUM: ISODate = '2026-12-10';
 
 /**
  * Rechtsstand als Anzeigetext, passend zu `RECHTSSTAND_DATUM`. Wird bei jeder
  * fachlichen Aktualisierung mitgepflegt.
  */
-export const RECHTSSTAND = 'November 2026';
+export const RECHTSSTAND = 'Dezember 2026';
 
 export interface TeilnahmefristProfil {
   /**
@@ -918,9 +918,12 @@ export const VERGABEORDNUNGEN: Record<Vergabeordnung, VergabeordnungProfil> = {
   },
 
   // Verifiziert 2026-07-30 gegen das amtliche BAnz-PDF (UVgO v. 02.02.2017,
-  // BAnz AT 07.02.2017 B1 — seither nicht novelliert; die vom
-  // Änderungsgesetz 2026 angestoßene UVgO-Neufassung liegt nur als Entwurf
-  // vom 30.06.2026 vor). Die UVgO kennt KEINE numerischen Mindestfristen
+  // BAnz AT 07.02.2017 B1). Stand 2026-12-10: Eine Neufassung ist am
+  // 02.12.2026 beschlossen und ab dem 01.07.2027 anzuwenden, soweit die
+  // Vergaberegelungen des Bundes oder der Länder nichts anderes bestimmen;
+  // ihre Bekanntgabe im Bundesanzeiger steht aus. Dieses Profil bildet die
+  // Fassung 2017 ab.
+  // Die UVgO kennt KEINE numerischen Mindestfristen
   // (§ 13 Abs. 1: Angemessenheit), keine E-/Dringlichkeitsverkürzungen, keine
   // numerische Auskunftsregel und keine Wartepflicht (§ 46 Abs. 1:
   // Unterrichtung über die ERFOLGTE Zuschlagserteilung). Fristberechnung:

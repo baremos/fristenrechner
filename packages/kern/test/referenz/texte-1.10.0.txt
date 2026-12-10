@@ -1,4 +1,4 @@
-# Regelversion 1.10.0, Rechtsstand 2026-11-28
+# Regelversion 1.10.0, Rechtsstand 2026-12-10
 # Alle Texte, die der Rechenkern im Raster ausgibt, je Art sortiert.
 # Platzhalter: TT.MM.JJJJ für ein Datum, n für die gezählten Tage einer Eingabe.
 
@@ -321,7 +321,7 @@ n Kalendertage; die Frist beginnt am Tag nach der Absendung (§ 134 Abs. 2 Satz 
 § 27 Abs. 4 Satz 1 und 2 KonzVgV
 
 ## Rechtsstand
-November 2026
+Dezember 2026
 
 ## Warnung am Termin
 Angebotsfrist von 8 KT liegt unter der regulären Mindestfrist von 25 KT (§ 16 Abs. 5 i. V. m. Abs. 8 VgV). Mit Ausnahme oberster Bundesbehörden kann der Auftraggeber die Angebotsfrist mit den aufgeforderten Bewerbern einvernehmlich festlegen, sofern allen dieselbe Frist gewährt wird; eine feste Tageszahl nennt § 16 Abs. 6 Satz 1 VgV dafür nicht. Unterbleibt die einvernehmliche Festlegung, nennt § 16 Abs. 6 Satz 2 VgV mindestens zehn Tage ab dem Tag nach der Absendung der Aufforderung zur Angebotsabgabe. Die Frist muss in jedem Fall angemessen sein (§ 20 Abs. 1 VgV).

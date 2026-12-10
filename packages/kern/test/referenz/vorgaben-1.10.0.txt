@@ -1,4 +1,4 @@
-# Regelversion 1.10.0, Rechtsstand 2026-11-28
+# Regelversion 1.10.0, Rechtsstand 2026-12-10
 # Je Zeile: Vergabeordnung/Verfahrensart/Optionen: Vorschlagswerte der Fristen
 vgv/offen/elektronisch: angebotsfristKT=30 bieterfragenVorAngebotKT=8 klarstellungVorAngebotKT=7 wartefristKT=10 bindefristVorschlagKT=60
 vgv/offen/papier: angebotsfristKT=35 bieterfragenVorAngebotKT=8 klarstellungVorAngebotKT=7 wartefristKT=10 bindefristVorschlagKT=60

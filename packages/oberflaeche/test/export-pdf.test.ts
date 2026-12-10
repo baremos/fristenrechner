@@ -265,7 +265,7 @@ it('VOB/A-EU nennt Ausgabe 2026 und den vollständigen Hinweis zum Veröffentlic
   expect(text).toContain('Ausgabe 2026');
   expect(text).toContain(vob2026Hinweis);
   expect(text).toContain('Regelversion: 1.10.0');
-  expect(text).toContain('Rechtsstand: November 2026 (2026-11-28)');
+  expect(text).toContain('Rechtsstand: Dezember 2026 (2026-12-10)');
 });
 it('PDF entspricht bei fester Erstellungszeit der Referenz für den aktuellen Regelstand', async () => {
   vi.useFakeTimers();
@@ -274,7 +274,7 @@ it('PDF entspricht bei fester Erstellungszeit der Referenz für den aktuellen Re
   let zufall = 0;
   vi.spyOn(Math, 'random').mockImplementation(() => 0.25 + (++zufall) / 1000000);
   try {
-    const erwartet = 'cc7e7b1d94cafe5d5e023b6a1e5dfdaeccdfcd9a45b1e52c580b0f4ad00dc352';
+    const erwartet = '9882b0b007d3b53fb58d69123b7412f51a2915bb812198dafca0ad26dcbcbb76';
     const datei = await pdfAlsDatei(eingabe, ergebnis, zeit, webExportInhalt);
     // Nur die Darstellung derselben Erstellungszeit in der Zeitzone des Rechners
     // wird für den plattformübergreifenden Referenzvergleich vereinheitlicht.

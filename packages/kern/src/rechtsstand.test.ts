@@ -41,8 +41,8 @@ function eingabe(): ScheduleInput {
 describe('Regelversion und Rechtsstand', () => {
   it('nennt den Rechtsstand der Regelversion 1.10.0', () => {
     expect(REGELVERSION).toBe('1.10.0');
-    expect(RECHTSSTAND_DATUM).toBe('2026-11-28');
-    expect(RECHTSSTAND).toBe('November 2026');
+    expect(RECHTSSTAND_DATUM).toBe('2026-12-10');
+    expect(RECHTSSTAND).toBe('Dezember 2026');
   });
 
   it('die Regelversion ist eine Versionsnummer', () => {
@@ -119,7 +119,7 @@ describe('Projektdatei mit Regelversion und Rechtsstand', () => {
     const neu = erstelleProjektDatei(gelesen.datei.input, ZEIT);
     expect(neu.input).toEqual(alt.input);
     expect(neu.rechenkernVersion).toBe('1.10.0');
-    expect(neu.rechtsstandDatum).toBe('2026-11-28');
+    expect(neu.rechtsstandDatum).toBe('2026-12-10');
   });
 
   it('ein ungültiges Datum wird abgelehnt, auch ein leerer Wert', () => {
