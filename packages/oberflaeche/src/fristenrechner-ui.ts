@@ -60,6 +60,27 @@ function rundenHinweis(name: keyof typeof RUNDEN, leerRechnetMitStandard: boolea
     : `Standard: 10 — 0 eintragen oder leer lassen, wenn keine ${runde} Angebotsrunde geplant ist.${zusatz}`;
 }
 
+/**
+ * Weitere Angebotsrunden, wie der Rechenkern sie plant: Ein leeres Feld gilt
+ * mit der Vorgabe des Verfahrens, 0 wählt die Runde ab, jeder andere Wert plant
+ * sie. Davon hängt ab, welche Bearbeitungszeiten sichtbar sind, an den Kern
+ * gehen und gespeichert werden.
+ */
+function geplanteRunden(
+  form: HTMLFormElement,
+  ordnung: Vergabeordnung,
+  verfahren: Verfahrensart,
+  optionen: ScheduleInput['optionen'],
+): { optimiert: boolean; final: boolean } {
+  const verhandlung = verfahren === 'verhandlung_ohne_tnw' || verfahren === 'verhandlung_mit_tnw';
+  const vorgaben = defaultFristen(ordnung, verfahren, optionen);
+  const geplant = (name: keyof typeof RUNDEN): boolean => {
+    const eingabe = optionalNumber(form, name);
+    return verhandlung && (eingabe === undefined ? (vorgaben[name] ?? 0) > 0 : eingabe !== 0);
+  };
+  return { optimiert: geplant('optimiertesAngebotKT'), final: geplant('finalesAngebotKT') };
+}
+
 function profilOptionen(ordnung: Vergabeordnung, verfahren: Verfahrensart) {
   const profil = VERGABEORDNUNGEN[ordnung];
   const art = profil.verfahren[verfahren];
@@ -353,19 +374,11 @@ export function initFristenrechner(root: HTMLElement, optionen: RechnerOptionen)
     const zwischenbewertungAT = optionalNumber(form, 'zwischenbewertungAT');
     const optimiertesAngebotKT = optionalNumber(form, 'optimiertesAngebotKT');
     const finalesAngebotKT = optionalNumber(form, 'finalesAngebotKT');
-    const optimierteRundeAktiv = isNegotiated && optimiertesAngebotKT !== undefined && optimiertesAngebotKT > 0;
-    const finaleRundeAktiv = isNegotiated && finalesAngebotKT !== undefined && finalesAngebotKT > 0;
     const haken = (name: string) => field<HTMLInputElement>(form, name).checked;
     const runde1Aktiv = isNegotiated && haken('verhandlungRunde1Aktiv');
     const runde2Aktiv = runde1Aktiv && haken('verhandlungRunde2Aktiv');
     const teststellungAktiv = haken('teststellungAktiv');
     const praesentationAktiv = haken('praesentationAktiv');
-    // Seit Kern 1.9.0 ist die Zwischenbewertung Voraussetzung jeder weiteren
-    // Angebotsrunde — auch ohne Präsentation oder Bieterverhandlung. Ein
-    // ausgeblendeter Restwert darf den Kern weiterhin nicht erreichen.
-    const zwischenbewertungRelevant = praesentationAktiv
-      || runde1Aktiv
-      || optimierteRundeAktiv;
     // Fester Aufforderungstermin nur bei Verfahren mit Teilnahmewettbewerb
     // (Kern 1.7.0) — Restwerte aus anderen Verfahrensarten nicht mitgeben
     const angebotsaufforderung = twoStage
@@ -393,6 +406,13 @@ export function initFristenrechner(root: HTMLElement, optionen: RechnerOptionen)
       verhandlungRunde1: zeitraum('verhandlungRunde1', runde1Aktiv),
       verhandlungRunde2: zeitraum('verhandlungRunde2', runde2Aktiv),
     };
+    // Seit Kern 1.9.0 ist die Zwischenbewertung Voraussetzung jeder weiteren
+    // Angebotsrunde — auch ohne Präsentation oder Bieterverhandlung. Ohne
+    // weitere Angebotsrunde verwendet der Kern sie nur vor einer Präsentation;
+    // eine Bieterverhandlung allein lässt er aus. Ein ausgeblendeter Restwert
+    // darf den Kern weiterhin nicht erreichen.
+    const runden = geplanteRunden(form, vergabeordnung, verfahrensart, optionen);
+    const zwischenbewertungRelevant = praesentationAktiv || runden.optimiert || runden.final;
     const art = bindefristArt();
     const gilt = geltendeVorschlagsfelder({ vergabeordnung, verfahrensart, optionen }, art);
     return {
@@ -426,8 +446,8 @@ export function initFristenrechner(root: HTMLElement, optionen: RechnerOptionen)
         // Anpassung nach Runde 1 = vor der ERSTEN weiteren Angebotsrunde (optimiert
         // oder — Eingabeweise „optimiert leer, final n" — direkt final); nach
         // Runde 2 nur mit beiden Angebotsrunden (Kern 1.9.0)
-        ...(optimierteRundeAktiv || finaleRundeAktiv ? { vuAnpassungRunde1AT: numberValue(form, 'vuAnpassungRunde1AT', 2) } : {}),
-        ...(optimierteRundeAktiv && finaleRundeAktiv ? { vuAnpassungRunde2AT: numberValue(form, 'vuAnpassungRunde2AT', 2) } : {}),
+        ...(runden.optimiert || runden.final ? { vuAnpassungRunde1AT: numberValue(form, 'vuAnpassungRunde1AT', 2) } : {}),
+        ...(runden.optimiert && runden.final ? { vuAnpassungRunde2AT: numberValue(form, 'vuAnpassungRunde2AT', 2) } : {}),
         ...(twoStage && teilnahmeBewertungAT !== undefined ? { teilnahmeBewertungAT } : {}),
         ...(zwischenbewertungRelevant && zwischenbewertungAT !== undefined ? { zwischenbewertungAT } : {}),
       },
@@ -636,17 +656,12 @@ export function initFristenrechner(root: HTMLElement, optionen: RechnerOptionen)
     teilnahmeBewertungField.hidden = !twoStage || hatFestenAufforderungstermin;
     field<HTMLInputElement>(form, 'teilnahmeBewertungAT').disabled = !twoStage || hatFestenAufforderungstermin;
 
-    // Kern 1.9.0: Bewertung vor jeder weiteren Angebotsrunde, zusätzlich vor
-    // Präsentation/Verhandlung. Es bleiben nur Zeiten sichtbar, die sich aus
-    // Vergabeart, Fristwerten und Optionen ergeben.
+    // Kern 1.9.0: Bewertung vor jeder weiteren Angebotsrunde und, ohne weitere
+    // Angebotsrunde, vor einer Präsentation. Es bleiben nur Zeiten sichtbar,
+    // die sich aus Vergabeart, Fristwerten und Optionen ergeben.
     const praesentationAktiv = field<HTMLInputElement>(form, 'praesentationAktiv').checked;
-    const optimiertesAngebotKT = optionalNumber(form, 'optimiertesAngebotKT');
-    const finalesAngebotKT = optionalNumber(form, 'finalesAngebotKT');
-    const optimierteRundeAktiv = isNegotiated && optimiertesAngebotKT !== undefined && optimiertesAngebotKT > 0;
-    const finaleRundeAktiv = isNegotiated && finalesAngebotKT !== undefined && finalesAngebotKT > 0;
-    const zwischenbewertungRelevant = praesentationAktiv
-      || runde1Aktiv
-      || optimierteRundeAktiv;
+    const runden = geplanteRunden(form, vergabeordnung, plan.verfahrensart, plan.optionen);
+    const zwischenbewertungRelevant = praesentationAktiv || runden.optimiert || runden.final;
     zwischenbewertungField.hidden = !zwischenbewertungRelevant;
     field<HTMLInputElement>(form, 'zwischenbewertungAT').disabled = !zwischenbewertungRelevant;
 
@@ -654,8 +669,8 @@ export function initFristenrechner(root: HTMLElement, optionen: RechnerOptionen)
     field<HTMLInputElement>(form, 'einladungVersandAT').disabled = !runde1Aktiv;
     // Runde-1-Anpassung vor der ersten weiteren Angebotsrunde, Runde-2-Anpassung
     // nur mit optimierten UND finalen Angeboten (wie der Kern)
-    const ersteWeitereRunde = optimierteRundeAktiv || finaleRundeAktiv;
-    const zweiteWeitereRunde = optimierteRundeAktiv && finaleRundeAktiv;
+    const ersteWeitereRunde = runden.optimiert || runden.final;
+    const zweiteWeitereRunde = runden.optimiert && runden.final;
     vuAnpassungRunde1Field.hidden = !ersteWeitereRunde;
     field<HTMLInputElement>(form, 'vuAnpassungRunde1AT').disabled = !ersteWeitereRunde;
     vuAnpassungRunde2Field.hidden = !zweiteWeitereRunde;
@@ -987,6 +1002,11 @@ export function initFristenrechner(root: HTMLElement, optionen: RechnerOptionen)
     aenderungen += 1;
     const feld = event.target;
     if (feld instanceof HTMLInputElement && FORMULAR_FELDER.some(name => name === feld.name)) eigeneEingaben.add(feld.name);
+    // Die Felder der weiteren Angebotsrunden bestimmen, welche Bearbeitungszeiten
+    // gelten. Das Speichern liest das Formular schon während der Eingabe; die
+    // abhängigen Felder folgen deshalb im selben Augenblick und nicht erst beim
+    // Verlassen des Felds.
+    if (feld instanceof HTMLInputElement && feld.name in RUNDEN) updateConditionalFields();
     schedulePersist();
   });
   hoeren(form, 'change', (event) => {

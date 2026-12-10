@@ -268,6 +268,125 @@ describe('Formularstand der Projektdatei', () => {
     expect(runden()).toBe(0);
   });
 
+  it('behält eigene Bearbeitungszeiten, solange der Rechenkern die weitere Angebotsrunde plant', async () => {
+    const env = vorbereiten(); env.start(); await warten();
+    const plan = () => env.el('schedule-table-body').textContent;
+    const zeiten = ['zwischenbewertungAT', 'vuAnpassungRunde1AT', 'vuAnpassungRunde2AT'] as const;
+    const zeile = { zwischenbewertungAT: 'zwischenbewertung', vuAnpassungRunde1AT: 'vu-anpassung-runde1', vuAnpassungRunde2AT: 'vu-anpassung-runde2' };
+    const sichtbar = () => zeiten.filter((name) =>
+      !env.feld(name).disabled && !(env.root.querySelector(`[data-${zeile[name]}-field]`) as unknown as { hidden: boolean }).hidden);
+    const setze = (optimiert: string, final: string) => {
+      env.aendern('optimiertesAngebotKT', optimiert, 'change'); env.aendern('finalesAngebotKT', final, 'change');
+    };
+    const gespeichert = async () => {
+      await vi.advanceTimersByTimeAsync(350);
+      const { input } = JSON.parse(env.gespeichert()!);
+      return [input.interneFristen.zwischenbewertungAT, input.interneFristen.vuAnpassungRunde1AT, input.interneFristen.vuAnpassungRunde2AT,
+        input.fristen.optimiertesAngebotKT, input.fristen.finalesAngebotKT];
+    };
+    env.aendern('verfahrensart', 'verhandlung_mit_tnw', 'change');
+    const mitVorgaben = plan();
+    env.aendern('zwischenbewertungAT', '3', 'change'); env.aendern('vuAnpassungRunde1AT', '5', 'change'); env.aendern('vuAnpassungRunde2AT', '4', 'change');
+    const mitEigenenZeiten = plan();
+    expect(mitEigenenZeiten).not.toBe(mitVorgaben);
+    expect(await gespeichert()).toEqual([3, 5, 4, 10, 10]);
+
+    // Leere Felder rechnen hier mit dem Standard: beide Runden bleiben, die eigenen Zeiten auch.
+    setze('', '');
+    expect(sichtbar()).toEqual([...zeiten]);
+    expect(plan()).toBe(mitEigenenZeiten);
+    expect(await gespeichert()).toEqual([3, 5, 4, undefined, undefined]);
+    env.auswaehlen(env.gespeichert()!); await warten();
+    expect([env.feld('optimiertesAngebotKT').value, env.feld('finalesAngebotKT').value]).toEqual(['', '']);
+    expect(zeiten.map((name) => env.feld(name).value)).toEqual(['3', '5', '4']);
+    expect(sichtbar()).toEqual([...zeiten]);
+    expect(plan()).toBe(mitEigenenZeiten);
+
+    // Nur die finale Runde: Bewertung der Erstangebote und Anpassung vor der ersten weiteren Runde gelten weiter.
+    setze('0', '');
+    expect(sichtbar()).toEqual(['zwischenbewertungAT', 'vuAnpassungRunde1AT']);
+    expect(plan()).not.toContain('Abgabe der optimierten Angebote');
+    expect(plan()).toContain('Abgabe der finalen Angebote');
+    expect(await gespeichert()).toEqual([3, 5, undefined, 0, undefined]);
+
+    // Ohne weitere Runde gehen die Zeiten nicht an den Kern.
+    setze('0', '0');
+    expect(sichtbar()).toEqual([]);
+    expect(await gespeichert()).toEqual([undefined, undefined, undefined, 0, 0]);
+
+    // Ohne Teilnahmewettbewerb plant ein leeres Feld keine Runde.
+    env.aendern('verfahrensart', 'verhandlung_ohne_tnw', 'change');
+    setze('', '');
+    expect(sichtbar()).toEqual([]);
+    setze('', '7');
+    expect(sichtbar()).toEqual(['zwischenbewertungAT', 'vuAnpassungRunde1AT']);
+  });
+
+  it('zeigt und speichert Bearbeitungszeiten schon während der Eingabe in ein Rundenfeld gleich', async () => {
+    const env = vorbereiten(); env.start(); await warten();
+    const zeiten = ['zwischenbewertungAT', 'vuAnpassungRunde1AT'] as const;
+    const zeile = { zwischenbewertungAT: 'zwischenbewertung', vuAnpassungRunde1AT: 'vu-anpassung-runde1' };
+    const sichtbar = () => zeiten.filter((name) =>
+      !env.feld(name).disabled && !(env.root.querySelector(`[data-${zeile[name]}-field]`) as unknown as { hidden: boolean }).hidden);
+    const gespeichert = async () => {
+      await vi.advanceTimersByTimeAsync(350);
+      const { input } = JSON.parse(env.gespeichert()!);
+      return [input.interneFristen.zwischenbewertungAT, input.interneFristen.vuAnpassungRunde1AT,
+        input.fristen.optimiertesAngebotKT, input.fristen.finalesAngebotKT];
+    };
+    env.aendern('verfahrensart', 'verhandlung_mit_tnw', 'change');
+    env.aendern('zwischenbewertungAT', '3', 'change'); env.aendern('vuAnpassungRunde1AT', '5', 'change');
+    env.aendern('optimiertesAngebotKT', '0', 'change'); env.aendern('finalesAngebotKT', '0', 'change');
+    expect(sichtbar()).toEqual([]);
+    expect(await gespeichert()).toEqual([undefined, undefined, 0, 0]);
+
+    // Die 0 der finalen Runde wird gelöscht, der Cursor bleibt im Feld: Das leere
+    // Feld plant die Runde wieder. Gespeichert wird 350 ms später, ohne Feldwechsel.
+    env.aendern('finalesAngebotKT', '', 'input');
+    expect(sichtbar()).toEqual([...zeiten]);
+    expect(await gespeichert()).toEqual([3, 5, 0, undefined]);
+    env.auswaehlen(env.gespeichert()!); await warten();
+    expect(zeiten.map((name) => env.feld(name).value)).toEqual(['3', '5']);
+    expect(sichtbar()).toEqual([...zeiten]);
+
+    // Dasselbe in der Gegenrichtung: Die getippte 0 blendet die Zeiten sofort aus.
+    env.aendern('finalesAngebotKT', '0', 'input');
+    expect(sichtbar()).toEqual([]);
+    expect(await gespeichert()).toEqual([undefined, undefined, 0, 0]);
+  });
+
+  it('führt die Bewertung der Erstangebote nicht allein wegen einer angehakten Bieterverhandlung', async () => {
+    const env = vorbereiten(); env.start(); await warten();
+    const sichtbar = () => !env.feld('zwischenbewertungAT').disabled
+      && !(env.root.querySelector('[data-zwischenbewertung-field]') as unknown as { hidden: boolean }).hidden;
+    const haken = (name: string, an: boolean) => { env.feld(name).checked = an; env.senden(env.feld(name), 'change'); };
+    const gespeichert = async () => {
+      await vi.advanceTimersByTimeAsync(350);
+      return JSON.parse(env.gespeichert()!).input.interneFristen.zwischenbewertungAT;
+    };
+    env.aendern('verfahrensart', 'verhandlung_mit_tnw', 'change');
+    env.aendern('zwischenbewertungAT', '3', 'change');
+    env.aendern('optimiertesAngebotKT', '0', 'change'); env.aendern('finalesAngebotKT', '0', 'change');
+
+    // Ohne weitere Angebotsrunde lässt der Kern die Bieterverhandlung aus und bewertet mit der allgemeinen Bewertungszeit.
+    haken('verhandlungRunde1Aktiv', true);
+    expect(sichtbar()).toBe(false);
+    expect(await gespeichert()).toBeUndefined();
+    expect(env.el('schedule-table-body').textContent).not.toContain('Bewertung der Erstangebote');
+
+    // Vor einer Präsentation verwendet der Kern die Zeit auch ohne weitere Angebotsrunde.
+    haken('praesentationAktiv', true);
+    expect(sichtbar()).toBe(true);
+    expect(await gespeichert()).toBe(3);
+    haken('praesentationAktiv', false);
+    expect(sichtbar()).toBe(false);
+
+    // Mit einer weiteren Angebotsrunde gilt sie wieder.
+    env.aendern('finalesAngebotKT', '7', 'change');
+    expect(sichtbar()).toBe(true);
+    expect(await gespeichert()).toBe(3);
+  });
+
   it('führt bei getrennten Optionen nur abhängige Vorschläge nach und schützt eigene, auch wertgleiche Eingaben', async () => {
     const env = vorbereiten(); env.start(); await warten();
     env.aendern('verfahrensart', 'verhandlung_mit_tnw', 'change');
