@@ -1,5 +1,5 @@
 import { bedienung, teilfall, teilfaelleEntscheiden, teilfallUebersicht, inventarQuelle, sichtbarQuelle } from './bedienung.mjs';
-import { emulation } from './emulation.mjs';
+import { emulation, scrollruheQuelle } from './emulation.mjs';
 import { layoutQuelle, kontrastQuelle, textzuordnungQuelle } from './messquellen.mjs';
 import { Abweichung, bestaetige, verlange, pruefeEmulation, pruefeLayout, farbe, farbpaar, kontrast, textSchwelle, KONTRAST } from './regeln.mjs';
 import { schreibeSichtpruefung } from './sichtpruefung.mjs';
@@ -76,6 +76,78 @@ export async function kontrastMessen(b,e,fall,ausgabe,{fokusziel}={}) {
   bestaetige(!unklar.length,`Kontrastmessung unvollständig: ${unklar.map(m=>m.selector+': '+m.meldung).join('; ')}`);
   if(fokusziel)fall.messungen.fokusrahmen=fokusrahmenMessung(messungen,fokusziel);
   verlange(!befunde.length,`${befunde.length} Kontrastunterschreitungen.`,befunde);
+}
+// Vor einem Vergleichspaar aus Normal- und Zustandsmessung muss die Seite in
+// ihrer Ausgangslage ruhen.
+// Breite: Die Bilder über den Viewport hinaus, mit denen der Aufnahmekanal
+// vorbereitet wird, lassen die Seite ohne Scrollleiste zurück (1280 statt
+// 1265 CSS-Pixel). Chrome legte die Scrollleiste in den Messungen nach kurzer
+// Zeit wieder an. In Edge blieb die Breite bestehen, bis sich das Bild
+// sichtbar änderte: beim erzwungenen Fokus oder beim Hover am Prüfziel, also
+// zwischen Normal- und Zustandsmessung. Weicht die Breite von der vor der
+// Vorbereitung ab, lässt der Läufer deshalb einen eigenen Bildpunkt über zwei
+// Frames im Dokument stehen, entfernt ihn bestätigt und wartet die Rückkehr
+// begrenzt ab. Der Anstoß berührt das Prüfziel nicht: Was der erste Fokus am
+// Ziel bleibend verändert, muss zwischen Normal- und Zustandsbild sichtbar
+// bleiben. Bleibt die Rückkehr aus, entscheidet bei der Fokusmessung
+// weiterhin der strenge Breitenvergleich des Bildpaars. Die Hovermessung
+// vergleicht die Breite ihrer beiden Proben nicht, weil ein Hover das Layout
+// verändern darf; dort steht die Breite der Ausgangslage im Protokoll.
+// Rollen: Nach dem Berechnen rollt die Seite sanft zum Ergebnis. Ein
+// Zentrieren auf die gerade geltende Rollposition bricht dieses Rollen nicht
+// ab; die Scrollruhe ist deshalb Pflicht.
+// Der Bildpunkt hängt an einer läufereigenen Referenz und trägt keine ID: Das
+// Aufräumen entfernt genau diesen Knoten und nichts von der Seite.
+// Frames: Ein Frame-Callback läuft vor dem Zeichnen seines Frames, und ein
+// Callback, der dabei angemeldet wird, läuft erst im nächsten Frame. Der
+// Bildpunkt wird deshalb im dritten Callback entfernt: Beim Zeichnen der
+// ersten beiden Frames steht er unverändert im Dokument, beim dritten nicht
+// mehr. Das Ergebnis folgt nach zwei weiteren Callbacks. Ob der Browser zu
+// einem Frame ein Bild ausgibt, entscheidet er selbst; die Wirkung des
+// Anstoßes zeigt sich im Lauf an der zurückgekehrten Breite.
+export const anstossQuelle=`(async()=>{
+  const frame=()=>new Promise(fertig=>requestAnimationFrame(fertig));
+  const e=globalThis.__browserAusgangslage=document.createElement('div');e.setAttribute('aria-hidden','true');
+  e.style.cssText='position:fixed;left:0;top:0;width:1px;height:1px;background:rgb(1,2,3);z-index:2147483647;pointer-events:none';
+  document.body.append(e);await frame();await frame();await frame();e.remove();await frame();await frame();return true;
+})()`;
+export const anstossEntfernenQuelle=`(()=>{const e=globalThis.__browserAusgangslage;delete globalThis.__browserAusgangslage;e?.remove();return !e||e.isConnected===false;})()`;
+// Die Frist begrenzt das Warten, nicht die Gültigkeit einer Probe: Zeigt auch
+// die letzte Probe die Breite vor der Vorbereitung, gilt sie als bestätigt.
+// Die Pausen zwischen den Proben laufen im Läufer, an keinem Zeitgeber der
+// Seite. Angefordert wird höchstens die verbleibende Zeit; kehrt der
+// Zeitgeber später zurück, folgt noch genau eine Probe. Die Uhr ist monoton:
+// Eine Korrektur der Systemzeit verändert die Frist nicht. Der Anstoß hat
+// seine eigene lokale Zeitgrenze.
+export async function ausgangslageAbwarten(b,fall,{verwerfen,hoechstwartezeitMs=3000,pauseMs=50,uhr=()=>performance.now(),pause=ms=>new Promise(fertig=>setTimeout(fertig,ms))}) {
+  const soll=b.protokoll?.aufnahmevorbereitung?.at(-1)?.proben?.[0]?.vorher?.clientWidth;
+  const breite={soll:Number.isFinite(soll)?soll:null,proben:[],anstoss:null,bestaetigt:false};
+  const nachweis=fall.messungen.ausgangslage={breite,scrollruhe:null};
+  const anfang=uhr();
+  while(breite.soll!==null) {
+    const clientWidth=await b.wert('document.documentElement.clientWidth');
+    breite.proben.push({clientWidth,zeitMs:Math.round(uhr()-anfang)});
+    if(clientWidth===breite.soll) {breite.bestaetigt=true;break;}
+    const restMs=hoechstwartezeitMs-(uhr()-anfang);
+    if(restMs<=0)break;
+    if(!breite.anstoss) {
+      const anstoss=breite.anstoss={zeitMs:Math.round(uhr()-anfang),entfernt:false};
+      // Ausbleibende Frames lokal beenden statt über den Transport.
+      try {await b.wertMitWartezeit(anstossQuelle,2000,'Anstoß für die Ausgangslage nicht abgeschlossen.');}
+      finally {
+        // Auch nach abgelaufener Wartezeit darf der Bildpunkt nicht auf der
+        // Seite bleiben; sonst gilt die Sitzung als kontaminiert.
+        try {
+          anstoss.entfernt=await b.wert(anstossEntfernenQuelle)===true;
+          bestaetige(anstoss.entfernt,'Bildpunkt des Anstoßes nicht bestätigt entfernt.');
+        } catch(fehler) {verwerfen();throw fehler;}
+      }
+    } else await pause(Math.min(pauseMs,restMs));
+  }
+  const ruhe=await b.wertMitWartezeit(scrollruheQuelle,5000,'Scrollruhe vor dem Vergleichsbild nicht bestätigt.'),proben=Array.isArray(ruhe?.proben)?ruhe.proben:[];
+  nachweis.scrollruhe={bestaetigt:ruhe?.bestaetigt===true,anzahl:proben.length,erste:proben[0]??null,letzte:proben.at(-1)??null};
+  bestaetige(nachweis.scrollruhe.bestaetigt,'Scrollruhe vor dem Vergleichsbild nicht bestätigt.');
+  return nachweis;
 }
 export async function fokusKontrastMessen(b,fall,{selector,pseudo,bedienelement,kennung,kontrastfall,verwerfen}) {
   const nachweis=fall.messungen.zustand={selector,zustand:pseudo,bedienelement};
@@ -254,6 +326,7 @@ export async function pruefeDarstellung(kontext) {
   for (const ziel of ziele.filter(z => z.sichtbar && !z.gesperrt && z.tabIndex >= 0)) for (const zustand of ['hover','focus-visible']) {
     kontrastfaelle.push([`${zustand === 'hover' ? 'hover' : 'fokus'}-${ziel.kennung}`, async fall => {
       if(ziel.aufbau==='erweitert')await erweitern();else{await e.zuruecksetzen();await b.frisch();}
+      await ausgangslageAbwarten(b,fall,{verwerfen:()=>sitzung.verwerfen()});
       await b.send('CSS.enable');
       await b.send('Input.dispatchMouseEvent', { type:'mousePressed', x:1, y:1, button:'left',clickCount:1 });
       await b.send('Input.dispatchMouseEvent', { type:'mouseReleased', x:1, y:1, button:'left',clickCount:1 });
@@ -318,6 +391,7 @@ export async function pruefeDarstellung(kontext) {
     {kennung:'konfliktmeldung',selector:'#result-konflikte',aufbau:startkonflikt}]) {
     kontrastfaelle.push([`fokus-${ziel.kennung}`, async fall => {
       await ziel.aufbau(fall);
+      await ausgangslageAbwarten(b,fall,{verwerfen:()=>sitzung.verwerfen()});
       await b.send('CSS.enable');
       await b.send('Input.dispatchMouseEvent', { type:'mousePressed', x:1, y:1, button:'left',clickCount:1 });
       await b.send('Input.dispatchMouseEvent', { type:'mouseReleased', x:1, y:1, button:'left',clickCount:1 });

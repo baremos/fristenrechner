@@ -6,7 +6,8 @@ import { runInNewContext } from 'node:vm';
 import { bedienung, teilfall } from './bedienung.mjs';
 import { pseudoMessung } from './dom-knoten.mjs';
 import { bestaetigeBildwechsel } from './belege.mjs';
-import { fokusKontrastMessen } from './darstellung.mjs';
+import { fokusKontrastMessen, ausgangslageAbwarten, anstossQuelle, anstossEntfernenQuelle } from './darstellung.mjs';
+import { scrollruheQuelle } from './emulation.mjs';
 import { Messfehler } from './fehler.mjs';
 
 const basis=resolve('scratchpad/test-darstellungszustand');mkdirSync(basis,{recursive:true});
@@ -321,4 +322,263 @@ test('Verschiedene Ausschnitte und gleicher Hash bleiben bei bestätigter gleich
   assert.throws(()=>bestaetigeBildwechsel(normal,verschieben(fokus,1)),/Elementlage/);
   assert.throws(()=>bestaetigeBildwechsel(verschieben(normal,-0.5),verschieben(fokus,0.5)),/Elementrechteck/);
   await zustand.zuruecksetzen();
+});
+
+// Nachbildung des Ablaufs für die Ausgangslage vor einem Vergleichspaar:
+// Breitenfolge, Bildpunkt des Anstoßes, Pausen, Uhr und Ergebnis der
+// Scrollruhe. breiten ist eine Folge oder eine Funktion der Zahl der Anstöße.
+// Die Pause läuft im Läufer: Sie stellt die Uhr um die verlangte Dauer und um
+// verspaetungMs vor, pausen hält die verlangten Dauern fest. Ein Warten über
+// einen Ausdruck der Seite lässt den Test scheitern. anstoss 'frames-fehlen'
+// lässt den Bildpunkt stehen und die lokale Wartezeit ablaufen, entfernbar
+// false hält ihn auch beim Aufräumen auf der Seite. Was die beiden
+// Seitenausdrücke tatsächlich tun, prüfen die Tests mit der Seitennachbildung
+// weiter unten.
+function ausgangslage({vorbereitung=1265,breiten=[1265],anstoss='wirkt',entfernbar=true,verspaetungMs=0,ruhe={bestaetigt:true,proben:[{x:0,y:2602,offen:0},{x:0,y:2890,offen:0},{x:0,y:3121,offen:0}]}}={}) {
+  const aufrufe=[],verworfen=[],pausen=[];let i=0,punkt=false,anstoesse=0,zeit=0;
+  const protokoll=vorbereitung===null?{}:{aufnahmevorbereitung:[{proben:[{vorher:{clientWidth:999}}]},
+    {proben:[{vorher:{clientWidth:vorbereitung}},{vorher:{clientWidth:1280}}]}]};
+  const b={protokoll,send:async m=>assert.fail(`Der Anstoß sendet keinen Befehl an das Prüfziel: ${m}`),wert:async quelle=>{
+    assert.ok(aufrufe.length<50,'Abwarten endet nicht.');
+    if(quelle==='document.documentElement.clientWidth'){aufrufe.push('breite');return typeof breiten==='function'?breiten(anstoesse):breiten[Math.min(i++,breiten.length-1)];}
+    if(quelle===anstossEntfernenQuelle){aufrufe.push('aufräumen');if(entfernbar)punkt=false;return !punkt;}
+    assert.fail(`Unerwarteter Ausdruck an die Seite: ${quelle}`);
+  },wertMitWartezeit:async(quelle,wartezeit,meldung)=>{
+    if(quelle===anstossQuelle) {
+      assert.equal(wartezeit,2000);aufrufe.push('anstoss');anstoesse++;punkt=true;
+      if(anstoss==='frames-fehlen')throw new Messfehler(meldung);
+      if(entfernbar)punkt=false;
+      return true;
+    }
+    assert.equal(quelle,scrollruheQuelle,'Scrollruhe mit der Messquelle des Läufers');assert.equal(wartezeit,5000,'Scrollruhe mit lokaler Zeitgrenze');aufrufe.push('scrollruhe');
+    if(ruhe?.wartezeitAbgelaufen)throw new Messfehler(meldung);
+    return ruhe;
+  }};
+  const optionen={verwerfen:()=>verworfen.push(true),uhr:()=>zeit,pause:async ms=>{
+    assert.ok(aufrufe.length<50,'Abwarten endet nicht.');aufrufe.push('pause');pausen.push(ms);zeit+=ms+verspaetungMs;
+  }};
+  return {b,aufrufe,verworfen,pausen,optionen,punkt:()=>punkt,fall:{name:'fokus-0',messungen:{}}};
+}
+
+test('Ausgangslage: stimmt die Breite, folgt ohne Anstoß die Scrollruhe',async()=>{
+  const {b,aufrufe,fall,optionen,verworfen}=ausgangslage();
+  const nachweis=await ausgangslageAbwarten(b,fall,optionen);
+  assert.deepEqual(aufrufe,['breite','scrollruhe']);
+  assert.equal(fall.messungen.ausgangslage,nachweis);
+  assert.equal(nachweis.breite.soll,1265,'Maßgeblich ist die erste Probe der jüngsten Vorbereitung.');
+  assert.equal(nachweis.breite.bestaetigt,true);assert.equal(nachweis.breite.anstoss,null);
+  assert.deepEqual(nachweis.scrollruhe,{bestaetigt:true,anzahl:3,erste:{x:0,y:2602,offen:0},letzte:{x:0,y:3121,offen:0}});
+  assert.equal(verworfen.length,0);
+});
+
+test('Ausgangslage: abweichende Breite löst genau einen Anstoß aus; der Bildpunkt wird bestätigt entfernt',async()=>{
+  // Rückkehr erst durch den Anstoß.
+  const erst=ausgangslage({breiten:anstoesse=>anstoesse?1265:1280});
+  const nachweis=await ausgangslageAbwarten(erst.b,erst.fall,erst.optionen);
+  assert.deepEqual(erst.aufrufe,['breite','anstoss','aufräumen','breite','scrollruhe']);
+  assert.deepEqual(nachweis.breite.proben.map(p=>p.clientWidth),[1280,1265]);
+  assert.equal(nachweis.breite.bestaetigt,true);assert.equal(nachweis.breite.anstoss.entfernt,true);
+  assert.equal(erst.punkt(),false,'Der Bildpunkt bleibt nicht auf der Seite.');
+  // Rückkehr nach Zeit: weitere Proben mit Pause, kein zweiter Anstoß.
+  const spaeter=ausgangslage({breiten:[1280,1280,1280,1265]});
+  await ausgangslageAbwarten(spaeter.b,spaeter.fall,spaeter.optionen);
+  assert.deepEqual(spaeter.aufrufe,['breite','anstoss','aufräumen','breite','pause','breite','pause','breite','scrollruhe']);
+  assert.deepEqual(spaeter.pausen,[50,50]);
+  assert.equal(spaeter.fall.messungen.ausgangslage.breite.bestaetigt,true);
+});
+
+test('Ausgangslage: bleibt die Breite aus, wartet der Läufer mit Pausen bis zur Frist, lässt sie unbestätigt und prüft die Scrollruhe',async()=>{
+  const {b,aufrufe,pausen,fall,optionen,verworfen}=ausgangslage({breiten:[1280]});
+  const nachweis=await ausgangslageAbwarten(b,fall,{...optionen,pauseMs:1000});
+  assert.deepEqual(aufrufe,['breite','anstoss','aufräumen','breite','pause','breite','pause','breite','pause','breite','scrollruhe']);
+  assert.deepEqual(nachweis.breite.proben.map(p=>p.zeitMs),[0,0,1000,2000,3000]);assert.deepEqual(pausen,[1000,1000,1000]);
+  assert.equal(nachweis.breite.bestaetigt,false);assert.equal(nachweis.breite.anstoss.entfernt,true);
+  assert.equal(nachweis.scrollruhe.bestaetigt,true);assert.equal(verworfen.length,0);
+  // Ist die Frist schon bei der ersten Probe erreicht, entfällt der Anstoß.
+  const sofort=ausgangslage({breiten:[1280]});
+  await ausgangslageAbwarten(sofort.b,sofort.fall,{...sofort.optionen,hoechstwartezeitMs:0});
+  assert.deepEqual(sofort.aufrufe,['breite','scrollruhe']);
+  assert.equal(sofort.fall.messungen.ausgangslage.breite.bestaetigt,false);
+});
+
+test('Ausgangslage: Die Pause läuft im Läufer und fordert höchstens die verbleibende Zeit an; die letzte Probe zählt auch bei verspäteter Rückkehr',async()=>{
+  // Die letzte Pause ist auf die verbleibende Zeit gekürzt.
+  const lang=ausgangslage({breiten:[1280]});
+  const gekuerzt=await ausgangslageAbwarten(lang.b,lang.fall,{...lang.optionen,pauseMs:1200});
+  assert.deepEqual(lang.pausen,[1200,1200,600]);
+  assert.deepEqual(gekuerzt.breite.proben.map(p=>p.zeitMs),[0,0,1200,2400,3000]);
+  assert.equal(gekuerzt.breite.bestaetigt,false);
+  // Ist die Frist kürzer als die Pause, fordert der Läufer nur die Frist an
+  // (50 statt 250 ms). Der nachgebildete Zeitgeber kehrt pünktlich zurück;
+  // die letzte Probe liegt deshalb hier bei 50 ms.
+  const kurz=ausgangslage({breiten:[1280]});
+  const knapp=await ausgangslageAbwarten(kurz.b,kurz.fall,{...kurz.optionen,hoechstwartezeitMs:50,pauseMs:250});
+  assert.deepEqual(kurz.pausen,[50]);assert.deepEqual(knapp.breite.proben.map(p=>p.zeitMs),[0,0,50]);
+  // Die Frist begrenzt das Warten, nicht die Gültigkeit einer Probe: Kehrt
+  // die Pause verspätet zurück, zählt die letzte Probe auch nach Ablauf der
+  // Frist. Eine weitere Probe gibt es danach nicht.
+  const letzte=ausgangslage({breiten:[1280,1280,1280,1280,1265],verspaetungMs:1});
+  const spaet=await ausgangslageAbwarten(letzte.b,letzte.fall,{...letzte.optionen,pauseMs:1000});
+  assert.deepEqual(spaet.breite.proben.map(p=>[p.zeitMs,p.clientWidth]),[[0,1280],[0,1280],[1001,1280],[2002,1280],[3001,1265]]);
+  assert.deepEqual(letzte.pausen,[1000,1000,998]);
+  assert.equal(spaet.breite.bestaetigt,true);assert.equal(letzte.aufrufe.at(-1),'scrollruhe');
+  const zuSpaet=ausgangslage({breiten:[1280,1280,1280,1280,1280,1265],verspaetungMs:1});
+  const ohne=await ausgangslageAbwarten(zuSpaet.b,zuSpaet.fall,{...zuSpaet.optionen,pauseMs:1000});
+  assert.equal(ohne.breite.proben.length,5);assert.equal(ohne.breite.bestaetigt,false);
+});
+
+test('Ausgangslage: Ohne eigene Vorgabe pausiert der Läufer mit seinem Zeitgeber und misst mit einer monotonen Uhr',async t=>{
+  const {b,aufrufe,fall,verworfen}=ausgangslage({breiten:[1280,1280,1280,1265]});
+  // Die Systemzeit steht während des Wartens still; die Messung hängt nicht an ihr.
+  t.mock.method(Date,'now',()=>0);
+  const anfang=performance.now();
+  const nachweis=await ausgangslageAbwarten(b,fall,{verwerfen:()=>verworfen.push(true),pauseMs:20});
+  const dauerMs=performance.now()-anfang;
+  // Die Seite sieht nur Breitenproben, Anstoß, Aufräumen und Scrollruhe.
+  assert.deepEqual(aufrufe,['breite','anstoss','aufräumen','breite','breite','breite','scrollruhe']);
+  assert.equal(nachweis.breite.bestaetigt,true);
+  // Zwei Pausen von 20 ms; Zeitgeber dürfen geringfügig früher auslösen.
+  assert.ok(dauerMs>=30,`Dauer ${dauerMs} ms`);assert.ok(nachweis.breite.proben.at(-1).zeitMs>=30);
+  assert.equal(verworfen.length,0);
+});
+
+test('Ausgangslage: ausbleibende Frames beim Anstoß machen den Teilfall ungültig; der Bildpunkt wird trotzdem entfernt',async()=>{
+  const {b,aufrufe,verworfen,optionen,punkt}=ausgangslage({breiten:[1280],anstoss:'frames-fehlen'}),faelle=[];
+  await teilfall(faelle,'fokus-0',fall=>ausgangslageAbwarten(b,fall,optionen));
+  assert.equal(faelle[0].status,'ungültig');assert.match(faelle[0].meldung,/Anstoß für die Ausgangslage nicht abgeschlossen/);
+  assert.deepEqual(aufrufe,['breite','anstoss','aufräumen']);
+  assert.equal(faelle[0].messungen.ausgangslage.breite.anstoss.entfernt,true);
+  assert.equal(punkt(),false);assert.equal(verworfen.length,0,'Eine aufgeräumte Seite bleibt verwendbar.');
+});
+
+test('Ausgangslage: ein nicht entfernter Bildpunkt verwirft die Sitzung und macht den Teilfall ungültig',async()=>{
+  for(const anstoss of ['wirkt','frames-fehlen']) {
+    const {b,aufrufe,verworfen,optionen,punkt}=ausgangslage({breiten:[1280],anstoss,entfernbar:false}),faelle=[];
+    await teilfall(faelle,'fokus-0',fall=>ausgangslageAbwarten(b,fall,optionen));
+    assert.equal(faelle[0].status,'ungültig');assert.match(faelle[0].meldung,/nicht bestätigt entfernt/);
+    assert.deepEqual(aufrufe,['breite','anstoss','aufräumen']);
+    assert.equal(faelle[0].messungen.ausgangslage.breite.anstoss.entfernt,false);
+    assert.equal(punkt(),true);assert.equal(verworfen.length,1);
+  }
+});
+
+test('Ausgangslage: ohne Aufnahmevorbereitung keine Breitenprobe; fehlende Scrollruhe macht den Teilfall ungültig',async()=>{
+  const ohne=ausgangslage({vorbereitung:null});
+  const nachweis=await ausgangslageAbwarten(ohne.b,ohne.fall,ohne.optionen);
+  assert.deepEqual(ohne.aufrufe,['scrollruhe']);
+  assert.deepEqual(nachweis.breite,{soll:null,proben:[],anstoss:null,bestaetigt:false});
+  for(const [ruhe,anzahl] of [[{bestaetigt:false,proben:[{x:0,y:2602,offen:1},{x:0,y:2611,offen:1}]},2],[null,0],[{wartezeitAbgelaufen:true},null]]) {
+    const {b,optionen,verworfen}=ausgangslage({ruhe}),faelle=[];
+    await teilfall(faelle,'fokus-0',fall=>ausgangslageAbwarten(b,fall,optionen));
+    assert.equal(faelle[0].status,'ungültig');assert.match(faelle[0].meldung,/Scrollruhe vor dem Vergleichsbild/);
+    const gemessen=faelle[0].messungen.ausgangslage.scrollruhe;
+    // Nach abgelaufener lokaler Wartezeit gibt es keinen Messwert.
+    if(anzahl===null)assert.equal(gemessen,null);
+    else{assert.equal(gemessen.bestaetigt,false);assert.equal(gemessen.anzahl,anzahl);}
+    assert.equal(verworfen.length,0);
+  }
+});
+
+// Seitennachbildung für die beiden Seitenausdrücke des Anstoßes: Kinder von
+// body, steuerbare Frames und der globale Namensraum der Seite. Wie im
+// Browser laufen in einem Frame alle Callbacks, die zu seinem Beginn
+// angemeldet sind; ein dabei angemeldeter Callback läuft erst im nächsten
+// Frame. Danach wird gezeichnet: gezeichnet hält je Frame fest, welche Knoten
+// an body hängen und in welchem Zustand (Attribute, Stil, Eigenschaften);
+// eingefuegt hält denselben Zustand im Augenblick des Einfügens fest. Das
+// belegt den Ablauf auf der Seite, nicht die Bildausgabe des Browsers; deren
+// Wirkung zeigt der Lauf im Browser. Die DOM-Eigenschaft id spiegelt das
+// Attribut id; ohne Attribut ist sie die leere Zeichenkette.
+// Das Dokument hat ein aktives Element als Prüfziel. zugriffe hält fest, wenn
+// der Ausdruck eine Eigenschaft des Dokuments oder von body liest oder
+// zuweist, die er zum Erzeugen und Einfügen des Bildpunkts nicht braucht,
+// und wenn er blur() oder focus() am aktiven Element aufruft. Andere Arten
+// des Zugriffs, etwa eine Abfrage mit in, erfasst die Nachbildung nicht.
+function anstossSeite() {
+  const kinder=[],rahmen=[],gezeichnet=[],eingefuegt=[],zugriffe=[];
+  const festhalten=knoten=>({knoten,zustand:JSON.stringify(knoten)});
+  const nur=(name,objekt,erlaubt)=>new Proxy(objekt,{
+    get:(o,eigenschaft)=>{if(!erlaubt.includes(eigenschaft))zugriffe.push(`${name}.${String(eigenschaft)}`);return o[eigenschaft];},
+    set:(o,eigenschaft,w)=>{zugriffe.push(`${name}.${String(eigenschaft)}=`);o[eigenschaft]=w;return true;}});
+  const aktiv={blur(){zugriffe.push('activeElement.blur()');},focus(){zugriffe.push('activeElement.focus()');}};
+  const umgebung={document:nur('document',{createElement:name=>{
+    assert.equal(name,'div');
+    return {attribute:{},style:{cssText:''},setAttribute(n,w){this.attribute[n]=String(w);},
+      get id(){return this.attribute.id??'';},set id(w){this.attribute.id=String(w);},
+      remove(){const i=kinder.indexOf(this);if(i>=0)kinder.splice(i,1);},get isConnected(){return kinder.includes(this);}};
+  },body:nur('body',{append:k=>{kinder.push(k);eingefuegt.push(festhalten(k));}},['append']),activeElement:aktiv},['createElement','body']),
+    requestAnimationFrame:fn=>{rahmen.push(fn);}};
+  return {umgebung,kinder,gezeichnet,eingefuegt,zugriffe,offeneFrames:()=>rahmen.length,
+    frame:async()=>{
+      const anstehend=rahmen.splice(0);assert.ok(anstehend.length,'Kein Frame angefordert.');
+      for(const fn of anstehend){fn();await new Promise(weiter=>setImmediate(weiter));}
+      gezeichnet.push(kinder.map(festhalten));
+    }};
+}
+
+test('Anstoß: Der Bildpunkt steht beim Zeichnen der ersten beiden Frames unverändert im Dokument, ist vor dem dritten entfernt, und das Ergebnis folgt nach zwei weiteren Frames',async()=>{
+  const {umgebung,kinder,gezeichnet,eingefuegt,zugriffe,frame,offeneFrames}=anstossSeite();let ergebnis;
+  const lauf=runInNewContext(anstossQuelle,umgebung).then(wert=>{ergebnis=wert;});
+  await new Promise(weiter=>setImmediate(weiter));
+  assert.equal(eingefuegt.length,1,'Der Seitenausdruck fügt genau einen Knoten ein.');
+  const {knoten:punkt,zustand:beimEinfuegen}=eingefuegt[0];
+  assert.deepEqual(kinder,[punkt],'Der Bildpunkt steht auf der Seite.');
+  assert.equal(umgebung.__browserAusgangslage,punkt,'Der Läufer hält seinen Knoten als Referenz.');
+  // Zustand im Augenblick des Einfügens: aria-hidden und der Stil, sonst
+  // nichts. Es gibt kein Attribut id, die Eigenschaft id ist leer.
+  assert.deepEqual(JSON.parse(beimEinfuegen),{attribute:{'aria-hidden':'true'},
+    style:{cssText:'position:fixed;left:0;top:0;width:1px;height:1px;background:rgb(1,2,3);z-index:2147483647;pointer-events:none'},id:'',isConnected:true});
+  assert.equal('id' in punkt.attribute,false,'Keine ID, die mit der Seite kollidieren kann.');
+  for(let i=0;i<5;i++) {assert.equal(ergebnis,undefined,`Kein Ergebnis vor Frame ${i+1}.`);await frame();}
+  await lauf;assert.equal(ergebnis,true);assert.equal(offeneFrames(),0);
+  assert.deepEqual(gezeichnet.map(kinder=>kinder.find(k=>k.knoten===punkt)?.zustand??null),[beimEinfuegen,beimEinfuegen,null,null,null],
+    'Beim Zeichnen der ersten beiden Frames hängt der Bildpunkt im Zustand des Einfügens an body, danach nicht mehr.');
+  assert.equal(runInNewContext(anstossEntfernenQuelle,umgebung),true);
+  assert.equal('__browserAusgangslage' in umgebung,false,'Nach dem Aufräumen bleibt keine Referenz auf der Seite.');
+  assert.deepEqual(zugriffe,[],'Anstoß und Aufräumen lesen und setzen keine weitere Eigenschaft von Dokument und body und rufen am aktiven Element weder blur() noch focus() auf.');
+});
+
+test('Anstoß: Das Aufräumen entfernt nur den eigenen Bildpunkt, auch wenn Frames ausbleiben, und bestätigt nur ein tatsächliches Entfernen',async()=>{
+  const {umgebung,kinder,zugriffe}=anstossSeite();
+  const fremd={id:'browser-ausgangslage',remove(){assert.fail('Element der Seite entfernt.');}};kinder.push(fremd);
+  runInNewContext(anstossQuelle,umgebung);
+  await new Promise(weiter=>setImmediate(weiter));
+  assert.equal(kinder.length,2,'Ohne Frames bleibt der Bildpunkt stehen.');
+  assert.equal(runInNewContext(anstossEntfernenQuelle,umgebung),true);
+  assert.deepEqual(kinder,[fremd]);assert.equal('__browserAusgangslage' in umgebung,false);
+  // Ohne eigenen Knoten gibt es nichts zu entfernen.
+  assert.equal(runInNewContext(anstossEntfernenQuelle,umgebung),true);assert.deepEqual(kinder,[fremd]);
+  // Ein Knoten, der auf der Seite bleibt, gilt nicht als entfernt.
+  umgebung.__browserAusgangslage={remove(){},isConnected:true};
+  assert.equal(runInNewContext(anstossEntfernenQuelle,umgebung),false);
+  assert.deepEqual(zugriffe,[],'Nach Anstoß und Aufräumen ist das Zugriffsprotokoll der Seitennachbildung leer.');
+});
+
+test('Ausgangslage und Fokusvergleich: Der Anstoß berührt das Prüfziel nicht; eine bleibende Lageänderung am Ziel bleibt ungültig',async()=>{
+  // Das Ziel bleibt nach dem ersten erzwungenen Fokus um einen CSS-Pixel
+  // versetzt. Die Breite kehrt mit dem Bildpunkt des Anstoßes zurück.
+  let breite=1280,anstoesse=0;
+  const {b,protokoll,befehle}=sitzung('elementlage',{auswerten:({quelle})=>{
+    if(quelle==='document.documentElement.clientWidth')return breite;
+    if(quelle.includes(anstossQuelle)){anstoesse++;breite=1265;return true;}
+    if(quelle===anstossEntfernenQuelle)return true;
+    // Die Scrollruhe der Ausgangslage: die Messquelle des Läufers mit lokaler Zeitgrenze von 5000 ms.
+    if(quelle.includes(scrollruheQuelle)&&quelle.includes('wartezeitAbgelaufen:true}),5000)')&&!quelle.includes('const scrollruhe'))return {bestaetigt:true,proben:[{x:0,y:0,offen:0}]};
+    return undefined;
+  }});
+  protokoll.aufnahmevorbereitung=[{proben:[{vorher:{clientWidth:1265}}]}];
+  const faelle=[];let befehleVorMessung;
+  await teilfall(faelle,'fokus-0',async fall=>{
+    await ausgangslageAbwarten(b,fall,{verwerfen:()=>assert.fail('Sitzung verworfen')});
+    befehleVorMessung=befehle.map(x=>x.m);
+    await fokusKontrastMessen(b,fall,{...fokusOptionen,verwerfen:()=>{},kontrastfall:async()=>assert.fail('Ungültiges Paar')});
+  });
+  const f=faelle[0],lage=f.messungen.ausgangslage;
+  assert.equal(anstoesse,1);assert.equal(lage.breite.bestaetigt,true);assert.equal(lage.breite.anstoss.entfernt,true);
+  assert.deepEqual(lage.breite.proben.map(p=>p.clientWidth),[1280,1265]);
+  // Was die beiden Seitenausdrücke auf der Seite anfassen, prüfen die Tests
+  // mit der Seitennachbildung.
+  assert.ok(befehleVorMessung.length>0&&befehleVorMessung.every(m=>m==='Runtime.evaluate'),'Während ausgangslageAbwarten sendet der Läufer ausschließlich Runtime.evaluate.');
+  assert.equal(f.status,'ungültig');assert.match(f.meldung,/Elementrechteck/);
+  assert.equal(f.messungen.zustand.bildwechsel.bestaetigt,false);
 });
