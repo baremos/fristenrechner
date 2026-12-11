@@ -4,7 +4,7 @@ Gegenüberstellung der sichtbaren Texte, die sich mit der Regelversion 1.10.0 ä
 
 **Lesehilfe:** Vor dem Pfeil steht der Wortlaut der Regelversion 1.9.1 (Pakete 0.1.1, App-Fassung 1.1.0), dahinter der Wortlaut der Regelversion 1.10.0. „∅“ bedeutet, dass es an dieser Stelle keinen Text gab oder gibt. Geschweifte Klammern stehen für eingesetzte Werte oder für benannte Textbausteine. Bei Rechenwegen mit mehreren Teilen ist der geänderte Teil angegeben. KT steht für Kalendertage, AT für Arbeitstage.
 
-**Freigabe:** Die Freigabe durch den fachlich Verantwortlichen steht aus. Sie wird hier und im Protokoll der Regelprüfung mit Datum nachgetragen.
+**Freigabe:** Freigegeben am 2026-12-11 durch den fachlich Verantwortlichen. Das Protokoll der Regelprüfung nennt dasselbe Datum.
 
 ## Texte des Rechenkerns
 

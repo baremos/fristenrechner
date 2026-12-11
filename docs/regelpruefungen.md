@@ -92,7 +92,7 @@ Der Altershinweis der App erscheint für diesen Rechtsstand erstmals am 2027-12-
 
 ### Sichtbare Texte zur Freigabe
 
-Die Regelversion 1.10.0 ändert Hinweise, Warnungen, Rechenwege und Formulartexte. Die Gegenüberstellung von bisherigem und neuem Wortlaut steht in [Texte der Regelversion 1.10.0](texte-regelversion-1.10.0.md). Die Freigabe durch den fachlich Verantwortlichen steht aus und wird hier mit Datum nachgetragen.
+Die Regelversion 1.10.0 ändert Hinweise, Warnungen, Rechenwege und Formulartexte. Die Gegenüberstellung von bisherigem und neuem Wortlaut steht in [Texte der Regelversion 1.10.0](texte-regelversion-1.10.0.md). **Freigegeben am 2026-12-11** durch den fachlich Verantwortlichen.
 
 ### Feiertage 2027: Länderstand
 
@@ -203,7 +203,7 @@ Die ergänzten Tests betreffen die neuen Optionen in Formular und Projektdatei, 
 - **Feiertage 2028** im vierten Quartal 2027 prüfen; dabei den einmaligen Berliner Feiertag am 17. Juni 2028 in den Kalender aufnehmen oder die Entscheidung dagegen begründen.
 - Die offenen Punkte der Tabelle mit der nächsten Regelprüfung erneut prüfen; bis dahin gelten sie als offen, nicht als erledigt.
 - Neue Gesetzesänderungen oder konkrete Fehlerhinweise lösen nach dem Pflegekonzept unabhängig vom Quartalstermin eine anlassbezogene Prüfung aus.
-- Textfreigabe, Kreuz-Review und Veröffentlichungen (Pakete, App-Fassung) mit Datum nachtragen; bis dahin ist die fachliche Änderung kanalübergreifend nicht abgeschlossen.
+- Textfreigabe am 2026-12-11 erteilt. Kreuz-Review und Veröffentlichungen (Pakete, App-Fassung) mit Datum nachtragen; bis dahin ist die fachliche Änderung kanalübergreifend nicht abgeschlossen.
 
 ## Regelprüfung vom 2026-10-22
 
