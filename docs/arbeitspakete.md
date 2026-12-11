@@ -6,6 +6,8 @@ Nachtrag 2026-10-22: Für die Fassung 1.0.0 (`versionCode` 10000, Release-Stand 
 
 Nachtrag 2026-10-26: Für die Fassung 1.1.0 (`versionCode` 10100, Release-Stand `74eb3ab`; R8 im Release-Build, Dunkelmodus, kompakte Handy-Ansicht) sind der Windows-Release-Build mit K1 bis K5, der Debug-Build und der Gerätelauf auf dem Galaxy A17 erneuert; am Release-Build mit R8 sind auf dem Gerät der Dunkelmodus einschließlich Kaltstart und Schemawechsel sowie Menü, Speichern, Teilen, Import, Zurück-Taste und „Neues Projekt“ geprüft, ohne TalkBack. Nicht erneuert sind Linux-Klone, lokaler F-Droid-Lauf, Emulatorphasen und Browser-Endlauf. Ergebnisse und Grenzen: [App-Nachweise zur Fassung 1.1.0](app.md#nachweise-zur-fassung-110-vom-2026-10-26) und [Prüfung auf dem Gerät](app.md#prüfung-der-fassung-110-am-26102026).
 
+Nachtrag 2026-12-11: Für die Fassung 1.2.0 (`versionCode` 10200, Release-Stand `f93f0d8`; Regelversion 1.10.0, Rechtsstand 2026-12-10, Pakete 0.2.0) sind der Windows-Release-Build mit K1 bis K5, der Debug-Build und der Browser-Endlauf in Edge und Chrome erneuert. Offen sind der Gerätelauf auf dem Galaxy A17, die Prüfung auf Android 11 (API 30), die Signierung und die Veröffentlichungen; nicht erneuert sind Linux-Klone, lokaler F-Droid-Lauf und Emulatorphasen. Ergebnisse und Grenzen: [App-Nachweise zur Fassung 1.2.0](app.md#nachweise-zur-fassung-120-vom-2026-12-11), [Prüfplan für Bedienung und Barrierefreiheit](testmatrix.md) und [Regelprüfung vom 2026-12-10](regelpruefungen.md#regelprüfung-vom-2026-12-10).
+
 ## Überblick
 
 | Stufe | Inhalt | Status |
@@ -72,6 +74,9 @@ Ergebnis aus Paket 2.1 für Paket 2.5: Das Systemabbild mit Android 7.0 bringt e
 - Kürzere Optionsbezeichnungen für „Vergabeordnung“ und „Versand der Bieterinformation“ prüfen; die sichtbaren Texte wirken auf Website und Exporte und brauchen Textprüfung und Freigabe ([Testmatrix B7](testmatrix.md)).
 - Konfliktmeldungen programmatisch mit dem betroffenen Feld verknüpfen (`aria-describedby`/`aria-invalid`); das ist eine Verbesserung für Screenreader, kein Befund nach B4 ([Testmatrix B4](testmatrix.md)).
 - Browser-Läufer: Fokusvergleich `fokus-38` (Layoutwechsel zwischen Normal- und Fokusbild) prüfen; am 2026-10-16 ungültiger Teilfall, als Läufergrenze ohne Produktabweichung dokumentiert ([Testmatrix B9](testmatrix.md)).
+- Browser-Läufer: Die Ausnahme für den Text am Label einer gesperrten Kontrolle und das Auslassen der Konturmessung stützen sich auf die allgemeine Sperrprüfung und damit auch auf `aria-disabled`. Auf die native Sperre oder einen eigenen Nachweis der blockierten Bedienung umstellen, wie seit dem 2026-12-10 bei der Beschriftung gesperrter Schaltflächen und Eingabefelder ([Testmatrix B9](testmatrix.md)).
+- Browser-Läufer: Die Farbprobe beim Zurücksetzen der Emulation und die Frame-Wartezeit der Pseudozustandsmessung warten ohne lokale Zeitgrenze auf Frames. Bleiben Frames dauerhaft aus, endet der Teilfall erst am Transport-Timeout, das die Seitenverbindung schließt. Auf die lokale Zeitgrenze umstellen, wie seit dem 2026-12-11 beim Herstellen der Ausgangslage vor einem Vergleichspaar ([Testmatrix B9](testmatrix.md)).
+- Startkonflikt nach dem Absenden: Ein fester Starttermin vor dem frühesten Termin macht das Datumsfeld über `min` ungültig; das Absenden endet dann an der Feldprüfung des Browsers, und der vorgesehene Fokuswechsel auf die Konfliktmeldung wird nicht erreicht. Die Meldung erscheint durch die Neuberechnung nach der Eingabe. Prüfen, welche der beiden Rückmeldungen den Fall tragen soll ([Testmatrix B4 und B6](testmatrix.md)).
 
 ### Reihenfolge
 

@@ -4,7 +4,7 @@ Stand 2026-09-27 · bestätigt von Andreas Schmidt am 2026-09-27
 
 ## Grundsatz
 
-Version 1 der App und der Fristenrechner auf www.baremos.de verwenden denselben Rechenkern. Ausgangsstand der Planung war die Regelversion 1.9.0 mit Rechtsstand Juli 2026. Für die App-Fassung 1.0.0 wurde am 2026-10-22 die Einarbeitung der VOB/A-EU, Ausgabe 2026, entschieden. Der vorbereitete Stand ist Regelversion 1.9.1 mit Rechtsstand Oktober 2026 (2026-10-22); Fristwerte und Rechenalgorithmus bleiben unverändert. Quellen, Prüflücken und Freigabestand stehen in der [Regelprüfung vom 2026-10-22](regelpruefungen.md).
+Version 1 der App und der Fristenrechner auf www.baremos.de verwenden denselben Rechenkern. Ausgangsstand der Planung war die Regelversion 1.9.0 mit Rechtsstand Juli 2026. Für die App-Fassung 1.0.0 wurde am 2026-10-22 die Einarbeitung der VOB/A-EU, Ausgabe 2026, entschieden. Der vorbereitete Stand ist Regelversion 1.9.1 mit Rechtsstand Oktober 2026 (2026-10-22); Fristwerte und Rechenalgorithmus bleiben unverändert. Quellen, Prüflücken und Freigabestand stehen in der [Regelprüfung vom 2026-10-22](regelpruefungen.md#regelprüfung-vom-2026-10-22). Die App-Fassung 1.2.0 und die Pakete 0.2.0 rechnen mit Regelversion 1.10.0 und Rechtsstand Dezember 2026 (2026-12-10); Änderungen, Quellen und offene Punkte stehen in der [Regelprüfung vom 2026-12-10](regelpruefungen.md#regelprüfung-vom-2026-12-10).
 
 ## Enthalten
 
