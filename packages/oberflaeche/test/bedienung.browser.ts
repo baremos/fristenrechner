@@ -55,7 +55,36 @@ export async function pruefeBedienung(vorlage: HTMLElement): Promise<string[]> {
     feld('projektname').value = 'Mein Projekt'; feld('projektname').dispatchEvent(new Event('input', { bubbles: true }));
     await pause(100); pruefe(writes.length === anzahl, '350-ms-Verzögerung');
     await pause(300); pruefe(JSON.parse(writes[writes.length - 1]).input.projekt.projektname === 'Mein Projekt', 'Letzte Eingabe gespeichert');
-    erfolge.push('Initialisieren, Plattformzeit und verzögertes Speichern');
+    const wechseln = (name: string, wert: string) => {
+      feld(name).value = wert;
+      feld(name).dispatchEvent(new Event('change', { bubbles: true }));
+    };
+    const karte = (name: string, sichtbar: boolean) => {
+      const eingabe = feld(name);
+      const label = eingabe.closest('label')!;
+      pruefe((getComputedStyle(label).display !== 'none') === sichtbar && eingabe.disabled === !sichtbar, name);
+      pruefe(getComputedStyle(eingabe).flexShrink === '0', 'Größe des Kästchens ' + name);
+    };
+    karte('besondereZugangsbedingungen', true);
+    karte('elektronischeBekanntmachung', false);
+    wechseln('verfahrensart', 'verhandlung_mit_tnw');
+    karte('dringlichkeitTeilnahme', true);
+    feld('dringlichkeitTeilnahme').click();
+    wechseln('verfahrensart', 'verhandlung_ohne_tnw');
+    karte('dringlichkeitTeilnahme', false);
+    pruefe(!feld('dringlichkeitTeilnahme').checked, 'Verborgene Teilnahmedringlichkeit zurückgesetzt');
+    karte('wartepflichtAusnahme', true);
+    feld('wartepflichtAusnahme').click();
+    pruefe(feld('wartefristKT').disabled && feld('infoVersandAT').disabled, 'Ausnahme von der Wartepflicht');
+    wechseln('vergabeordnung', 'vsvgv');
+    wechseln('verfahrensart', 'nicht_offen_mit_tnw');
+    karte('elektronischeBekanntmachung', true);
+    karte('besondereZugangsbedingungen', false);
+    karte('wartepflichtAusnahme', false);
+    pruefe(feld('elektronischeBekanntmachung').checked, 'Bekanntmachung vorausgewählt');
+    feld('elektronischeBekanntmachung').click();
+    pruefe(feld('teilnahmefristKT').value === '37' && feld('elektronischeAbgabe').checked, 'Getrennte elektronische Optionen');
+    erfolge.push('Initialisieren, Plattformzeit, verzögertes Speichern und profilabhängige Optionskarten');
 
     const json = JSON.stringify(erstelleProjektDatei(beispiel({ projekt: { projektname: 'Geladen' } }), zeit.zeitpunkt));
     await neu(json);

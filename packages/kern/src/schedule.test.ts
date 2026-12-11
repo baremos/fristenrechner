@@ -1,6 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import type { ScheduleInput } from './api.js';
-import { defaultFristen } from './fristen.js';
+import {
+  bindefristVorschlagKT,
+  defaultFristen,
+  dringlichkeitGetrennt,
+  dringlichkeitsArt,
+  dringlichkeitsArtAngebot,
+  RECHENKERN_VERSION,
+  VERGABEORDNUNGEN,
+  zugangsVerlaengerung,
+} from './fristen.js';
 import { addArbeitstage } from './kalender.js';
 import { calculateSchedule } from './schedule.js';
 
@@ -42,7 +51,8 @@ describe('defaultFristen', () => {
     expect(defaultFristen('vgv', 'offen', { ...optionen, elektronischeAbgabe: false }).angebotsfristKT).toBe(35);
     expect(defaultFristen('vgv', 'offen', optionen).angebotsfristKT).toBe(30);
     expect(defaultFristen('vgv', 'offen', { ...optionen, elektronischeAbgabe: false, ortsbegehung: true }).angebotsfristKT).toBe(40);
-    expect(defaultFristen('vgv', 'offen', { ...optionen, dringlichkeit: true, ortsbegehung: true }).angebotsfristKT).toBe(15);
+    expect(defaultFristen('vgv', 'offen', { ...optionen, dringlichkeit: true }).angebotsfristKT).toBe(15);
+    expect(defaultFristen('vgv', 'offen', { ...optionen, dringlichkeit: true, ortsbegehung: true }).angebotsfristKT).toBe(20);
     expect(defaultFristen('vgv', 'offen', optionen).teilnahmefristKT).toBeUndefined();
   });
 
@@ -170,7 +180,7 @@ describe('calculateSchedule — offenes Verfahren (handgerechnetes Referenzbeisp
 
   it('trägt Normen und Rechenwege', () => {
     const abgabe = result.meilensteine.find((m) => m.id === 'angebotsabgabe')!;
-    expect(abgabe.rechtsgrundlage).toBe('§ 15 Abs. 2 VgV');
+    expect(abgabe.rechtsgrundlage).toBe('§ 15 Abs. 2 i. V. m. Abs. 4 VgV');
     expect(abgabe.rechenweg).toContain('30 Kalendertage');
     const warte = result.meilensteine.find((m) => m.id === 'wartefrist_ende')!;
     expect(warte.rechtsgrundlage).toContain('§ 134 Abs. 2');
@@ -195,9 +205,26 @@ describe('calculateSchedule — Fristverschiebung und Warnungen', () => {
   });
 
   it('warnt bei Klarstellungsfrist unter dem gesetzlichen Minimum (§ 20 Abs. 3 VgV)', () => {
+    const result = calculateSchedule(basisInput({ fristen: { klarstellungVorAngebotKT: 3 } }));
+    const ks = result.meilensteine.find((m) => m.id === 'klarstellung_versand')!;
+    const warnung = ks.warnungen.join(' ');
+    expect(warnung).toContain('am 28.09.2026, 3 KT vor Ablauf der Angebotsfrist');
+    expect(warnung).toContain('spätestens 6 KT vorgesehen (§ 20 Abs. 3 Satz 1 Nr. 1 VgV)');
+    expect(warnung).toContain('Ob und wie lange die Angebotsfrist zu verlängern ist, richtet sich nach § 20 Abs. 3 VgV.');
+    expect(warnung).not.toContain('andernfalls ist die Angebotsfrist zu verlängern');
+  });
+
+  it('Auskunftswarnung prüft den ausgegebenen Termin, nicht den Eingabewert', () => {
     const result = calculateSchedule(basisInput({ fristen: { klarstellungVorAngebotKT: 5 } }));
     const ks = result.meilensteine.find((m) => m.id === 'klarstellung_versand')!;
-    expect(ks.warnungen.join(' ')).toContain('§ 20 Abs. 3');
+    expect(ks.datum).toBe('2026-09-25');
+    expect(ks.warnungen).toEqual([]);
+    expect(ks.rechenweg).toContain('vorheriger Arbeitstag 25.09.2026, 6 Kalendertage vor Ablauf der Angebotsfrist');
+    const mitUhrzeit = basisInput({ fristen: { klarstellungVorAngebotKT: 3 } });
+    mitUhrzeit.optionen.abgabeUhrzeit = '10:00';
+    const ksUhrzeit = calculateSchedule(mitUhrzeit).meilensteine.find((m) => m.id === 'klarstellung_versand')!;
+    expect(ksUhrzeit.datum).toBe('2026-09-29');
+    expect(ksUhrzeit.warnungen.join(' ')).toContain('am 29.09.2026, 3 KT vor Ablauf der Angebotsfrist');
   });
 
   it('4-KT-Klarstellungsminimum nur bei gesetzlich beschleunigten Verfahren', () => {
@@ -207,8 +234,7 @@ describe('calculateSchedule — Fristverschiebung und Warnungen', () => {
     const okErgebnis = calculateSchedule(beschleunigt);
     expect(okErgebnis.meilensteine.find((m) => m.id === 'klarstellung_versand')!.warnungen).toEqual([]);
 
-    // VV ohne TNW + Dringlichkeit: kein Fall des § 20 Abs. 3 ⇒ Minimum bleibt 6 KT
-    const ohneTnw = basisInput({ verfahrensart: 'verhandlung_ohne_tnw', fristen: { klarstellungVorAngebotKT: 5 } });
+    const ohneTnw = basisInput({ verfahrensart: 'verhandlung_ohne_tnw', fristen: { klarstellungVorAngebotKT: 4 } });
     ohneTnw.optionen.dringlichkeit = true;
     const warnErgebnis = calculateSchedule(ohneTnw);
     expect(
@@ -277,6 +303,8 @@ describe('calculateSchedule — zweistufige Verfahren und Verhandlungsrunden', (
     expect(abgabe.fristTyp).toBe('praxis');
     expect(abgabe.rechtsgrundlage).toBeUndefined();
     expect(result.warnungen.join(' ')).toContain('§ 14 Abs. 4 VgV');
+    expect(result.warnungen.join(' ')).toContain('§ 14 Abs. 3 Nr. 5 letzter Halbsatz VgV');
+    expect(result.warnungen.join(' ')).toContain('§ 8 Abs. 2 Nr. 6 und 7 VgV');
   });
 });
 
@@ -502,15 +530,14 @@ describe('calculateSchedule — Teststellung', () => {
 describe('calculateSchedule — Vergabeordnungen VOB/A-EU, SektVO, VSVgV (Kern 1.5.0)', () => {
   // BAnz AT 24.08.2026 B6, S. 1 und 26; § 12 EU Abs. 3 Nr. 4 Satz 4.
   it.each(['offen', 'nicht_offen_mit_tnw', 'verhandlung_mit_tnw', 'verhandlung_ohne_tnw'] as const)(
-    'VOB/A-EU %s: nennt Ausgabe 2026 und den späteren angegebenen Veröffentlichungstag',
+    'VOB/A-EU %s nennt die Ausgabe 2026 und berücksichtigt den Veröffentlichungstag bei Bekanntmachung',
     (verfahrensart) => {
       const result = calculateSchedule(basisInput({ vergabeordnung: 'vob_a_eu', verfahrensart }));
       expect(result.warnungen).toContain(
-        'VOB/A-EU: Abgebildet ist der 2. Abschnitt der VOB/A (EU-weite Vergabe von Bauleistungen ab Erreichen des Schwellenwerts), Ausgabe 2026.',
+        'VOB/A-EU: Abgebildet ist der 2. Abschnitt der VOB/A (EU-weite Vergabe von Bauleistungen ab Erreichen des Schwellenwerts), Ausgabe 2026 (BAnz AT 24.08.2026 B6), anzuwenden über § 2 Satz 2 VgV.',
       );
-      expect(result.warnungen).toContain(
-        'Wird bei der Übermittlung der Auftragsbekanntmachung an das Amt für Veröffentlichungen der EU ein späterer Tag zur Veröffentlichung angegeben, kommt es für die Fristberechnung auf diesen Tag an (§ 12 EU Abs. 3 Nr. 4 VOB/A). In diesem Fall den angegebenen Veröffentlichungstag als Absendung der Bekanntmachung eintragen.',
-      );
+      const hinweis = 'Wurde bei der Übermittlung der Auftragsbekanntmachung ein späterer Veröffentlichungstag angegeben, ist dieser Tag für die Fristberechnung maßgeblich (§ 12 EU Abs. 3 Nr. 4 VOB/A). Tragen Sie in diesem Fall diesen Tag als Starttermin ein.';
+      expect(result.warnungen.includes(hinweis)).toBe(verfahrensart !== 'verhandlung_ohne_tnw');
       expect(result.warnungen.join(' ')).not.toContain('Ausgabe 2019');
     },
   );
@@ -518,20 +545,20 @@ describe('calculateSchedule — Vergabeordnungen VOB/A-EU, SektVO, VSVgV (Kern 1
   it('gibt den VOB/A-EU-Veröffentlichungshinweis nicht bei VgV oder VOB/A Abschnitt 1 aus', () => {
     for (const vergabeordnung of ['vgv', 'vob_a_1'] as const) {
       const result = calculateSchedule(basisInput({ vergabeordnung }));
-      expect(result.warnungen.join(' ')).not.toContain('späterer Tag zur Veröffentlichung');
+      expect(result.warnungen.join(' ')).not.toContain('späterer Veröffentlichungstag');
     }
   });
 
   it('ohne vergabeordnung gilt VgV (Projektdateien aus Kern < 1.5.0)', () => {
     const result = calculateSchedule(basisInput());
-    expect(result.meilensteine.find((m) => m.id === 'angebotsabgabe')!.rechtsgrundlage).toBe('§ 15 Abs. 2 VgV');
+    expect(result.meilensteine.find((m) => m.id === 'angebotsabgabe')!.rechtsgrundlage).toBe('§ 15 Abs. 2 i. V. m. Abs. 4 VgV');
   });
 
   it('VOB/A-EU, offenes Verfahren: gleiche Kette wie VgV, VOB/A-Normzitate', () => {
     const result = calculateSchedule(basisInput({ vergabeordnung: 'vob_a_eu' }));
     const abgabe = result.meilensteine.find((m) => m.id === 'angebotsabgabe')!;
     expect(abgabe.datum).toBe('2026-10-01'); // 01.09. + 30 KT (elektronisch)
-    expect(abgabe.rechtsgrundlage).toBe('§ 10a EU Abs. 1 VOB/A');
+    expect(abgabe.rechtsgrundlage).toBe('§ 10a EU Abs. 1 i. V. m. Abs. 4 VOB/A');
   });
 
   it('VOB/A-EU, Verhandlungsverfahren ohne TNW: echte Untergrenze 10 KT (§ 10c EU Abs. 2 — anders als VgV)', () => {
@@ -554,9 +581,9 @@ describe('calculateSchedule — Vergabeordnungen VOB/A-EU, SektVO, VSVgV (Kern 1
       fristen: { teilnahmefristKT: 20 },
     }));
     const regelWarnung = regel.meilensteine.find((m) => m.id === 'teilnahmefrist_ende')!.warnungen.join(' ');
-    expect(regelWarnung).toContain('Regelfrist von 30 KT');
-    expect(regelWarnung).toContain('Ausnahmefall');
-    expect(regelWarnung).toContain('§ 15 Abs. 2 SektVO');
+    expect(regelWarnung).toContain('§ 15 Abs. 2 SektVO nennt mindestens 30 KT und als absolute Untergrenze 15 KT');
+    expect(regelWarnung).toContain('ist gesondert zu prüfen');
+    expect(regelWarnung).not.toContain('Ausnahmefall');
 
     const untergrenze = calculateSchedule(basisInput({
       vergabeordnung: 'sektvo',
@@ -603,13 +630,13 @@ describe('calculateSchedule — Vergabeordnungen VOB/A-EU, SektVO, VSVgV (Kern 1
     // 01.09. + 30 KT (37 − 7 elektronisch) = Do 01.10.
     expect(datumVon(result, 'teilnahmefrist_ende')).toBe('2026-10-01');
     const tf = result.meilensteine.find((m) => m.id === 'teilnahmefrist_ende')!;
-    expect(tf.rechtsgrundlage).toBe('§ 20 Abs. 2 Satz 1 VSVgV');
+    expect(tf.rechtsgrundlage).toBe('§ 20 Abs. 2 Satz 1 i. V. m. Abs. 4 Satz 1 VSVgV');
     // + 5 AT = Do 08.10. Bewertungsende, Versand +1 AT (Kern 1.9.0) = Fr 09.10.
     // → + 35 KT (40 − 5 elektronisch) = Fr 13.11.
     expect(datumVon(result, 'angebotsaufforderung')).toBe('2026-10-09');
     expect(datumVon(result, 'angebotsabgabe')).toBe('2026-11-13');
     const abgabe = result.meilensteine.find((m) => m.id === 'angebotsabgabe')!;
-    expect(abgabe.rechtsgrundlage).toBe('§ 20 Abs. 3 Satz 1 VSVgV');
+    expect(abgabe.rechtsgrundlage).toBe('§ 20 Abs. 3 Satz 1 i. V. m. Abs. 4 Satz 2 VSVgV');
   });
 
   it('VSVgV: Dringlichkeits-Teilnahmefrist 15 KT, elektronisch 10 KT (§ 20 Abs. 2 Satz 2 VSVgV)', () => {
@@ -636,25 +663,86 @@ describe('calculateSchedule — Vergabeordnungen VOB/A-EU, SektVO, VSVgV (Kern 1
   });
 
   it('Klarstellungs-Minimum trägt das Normzitat der jeweiligen Vergabeordnung', () => {
-    const sektvo = calculateSchedule(basisInput({ vergabeordnung: 'sektvo', fristen: { klarstellungVorAngebotKT: 5 } }));
-    expect(
-      sektvo.meilensteine.find((m) => m.id === 'klarstellung_versand')!.warnungen.join(' ')
-    ).toContain('§ 16 Abs. 3 Nr. 1 SektVO');
-    const vob = calculateSchedule(basisInput({ vergabeordnung: 'vob_a_eu', fristen: { klarstellungVorAngebotKT: 5 } }));
-    expect(
-      vob.meilensteine.find((m) => m.id === 'klarstellung_versand')!.warnungen.join(' ')
-    ).toContain('§ 12a EU Abs. 3, § 10a/10b EU Abs. 6 Nr. 1 VOB/A');
+    const sektvo = calculateSchedule(basisInput({ vergabeordnung: 'sektvo', fristen: { klarstellungVorAngebotKT: 3 } }));
+    const sektvoWarnung = sektvo.meilensteine.find((m) => m.id === 'klarstellung_versand')!.warnungen.join(' ');
+    expect(sektvoWarnung).toContain('§ 16 Abs. 3 Nr. 1 SektVO');
+    expect(sektvoWarnung).toContain('richtet sich nach § 16 Abs. 3 SektVO');
+    const vob = calculateSchedule(basisInput({ vergabeordnung: 'vob_a_eu', fristen: { klarstellungVorAngebotKT: 3 } }));
+    const vobWarnung = vob.meilensteine.find((m) => m.id === 'klarstellung_versand')!.warnungen.join(' ');
+    expect(vobWarnung).toContain('(§ 12a EU Abs. 3 VOB/A)');
+    expect(vobWarnung).toContain('richtet sich nach § 10a EU Abs. 6 VOB/A.');
+    expect(vobWarnung).not.toContain('§ 10b EU');
+    expect(vobWarnung).not.toContain('vier Kalendertage');
   });
 
-  it('VSVgV-Klarstellungsminimum nach dem Wortlaut des § 20 Abs. 5: nicht offen stets 6 KT, beschleunigtes Verhandlungsverfahren 4 KT', () => {
+  it('VOB/A-EU: Auskunftswarnung nennt die Verlängerungsregel nur, wo das Verfahren auf sie verweist', () => {
+    const warnung = (verfahrensart: ScheduleInput['verfahrensart']): string => {
+      const result = calculateSchedule(basisInput({
+        vergabeordnung: 'vob_a_eu',
+        verfahrensart,
+        fristen: { klarstellungVorAngebotKT: 1, optimiertesAngebotKT: 0, finalesAngebotKT: 0 },
+      }));
+      return result.meilensteine.find((m) => m.id === 'klarstellung_versand')!.warnungen.join(' ');
+    };
+    const ohneTnw = calculateSchedule(basisInput({
+      vergabeordnung: 'vob_a_eu',
+      verfahrensart: 'verhandlung_ohne_tnw',
+      fristen: { klarstellungVorAngebotKT: 3 },
+    }));
+    const ks = ohneTnw.meilensteine.find((m) => m.id === 'klarstellung_versand')!;
+    expect(datumVon(ohneTnw, 'angebotsabgabe')).toBe('2026-10-01');
+    expect(ks.datum).toBe('2026-09-28');
+    const text = ks.warnungen.join(' ');
+    expect(text).toContain('sind spätestens 6 KT vorgesehen (§ 12a EU Abs. 3 VOB/A).');
+    expect(text).toContain('Die Folgen für die Angebotsfrist sind gesondert zu prüfen.');
+    expect(text).not.toContain('Abs. 6');
+    expect(ks.rechenweg).toContain('gesetzliches Minimum 6 KT, § 12a EU Abs. 3 VOB/A)');
+    expect(warnung('nicht_offen_mit_tnw')).toContain('richtet sich nach § 10b EU Abs. 6 VOB/A.');
+    expect(warnung('nicht_offen_mit_tnw')).toContain('(§ 12a EU Abs. 3, § 10b EU Abs. 6 Nr. 1 VOB/A)');
+    expect(warnung('verhandlung_mit_tnw')).toContain('richtet sich nach § 10c EU Abs. 1 i. V. m. § 10b EU Abs. 6 VOB/A.');
+  });
+
+  it('VOB/A-EU offen bei Dringlichkeit: Auskunft sechs Kalendertage, Verlängerungsregel vier', () => {
+    const input = basisInput({ vergabeordnung: 'vob_a_eu', fristen: { klarstellungVorAngebotKT: 3 } });
+    input.optionen.dringlichkeit = true;
+    const result = calculateSchedule(input);
+    expect(datumVon(result, 'angebotsabgabe')).toBe('2026-09-16');
+    const ks = result.meilensteine.find((m) => m.id === 'klarstellung_versand')!;
+    expect(ks.datum).toBe('2026-09-11');
+    expect(ks.rechenweg).toContain('5 Kalendertage vor Ablauf der Angebotsfrist');
+    expect(ks.rechenweg).toContain('gesetzliches Minimum 6 KT, § 12a EU Abs. 3 VOB/A)');
+    const text = ks.warnungen.join(' ');
+    expect(text).toContain('11.09.2026, 5 KT vor Ablauf der Angebotsfrist');
+    expect(text).toContain('sind spätestens 6 KT vorgesehen (§ 12a EU Abs. 3 VOB/A).');
+    expect(text).toContain('richtet sich nach § 10a EU Abs. 6 VOB/A.');
+    expect(text).toContain('nennt § 10a EU Abs. 6 Nr. 1 VOB/A im beschleunigten Verfahren vier Kalendertage');
+    expect(text).toContain('nur nach einer Vorinformation (§ 10a EU Abs. 2 VOB/A)');
+    const genug = basisInput({ vergabeordnung: 'vob_a_eu', fristen: { klarstellungVorAngebotKT: 7 } });
+    genug.optionen.dringlichkeit = true;
+    expect(calculateSchedule(genug).meilensteine.find((m) => m.id === 'klarstellung_versand')!.warnungen).toEqual([]);
+    const nichtOffen = basisInput({
+      vergabeordnung: 'vob_a_eu',
+      verfahrensart: 'nicht_offen_mit_tnw',
+      fristen: { klarstellungVorAngebotKT: 5 },
+    });
+    nichtOffen.optionen.dringlichkeit = true;
+    nichtOffen.optionen.dringlichkeitTeilnahme = false;
+    const nichtOffenErgebnis = calculateSchedule(nichtOffen);
+    expect(datumVon(nichtOffenErgebnis, 'angebotsabgabe')).toBe('2026-10-26');
+    const nichtOffenKs = nichtOffenErgebnis.meilensteine.find((m) => m.id === 'klarstellung_versand')!;
+    expect(nichtOffenKs.datum).toBe('2026-10-21');
+    expect(nichtOffenKs.warnungen).toEqual([]);
+    expect(nichtOffenKs.rechenweg).toContain('gesetzliches Minimum 4 KT');
+  });
+
+  it('Auskunftsabstand nach § 20 Abs. 5 VSVgV je Verfahrensart und Beschleunigung', () => {
     const klarstellungsWarnung = (result: ReturnType<typeof calculateSchedule>): string =>
       result.meilensteine.find((m) => m.id === 'klarstellung_versand')!.warnungen.join(' ');
 
-    // Nicht offenes Verfahren + Dringlichkeit: Minimum bleibt 6 KT ⇒ 5 KT warnen
     const nichtOffen = basisInput({
       vergabeordnung: 'vsvgv',
       verfahrensart: 'nicht_offen_mit_tnw',
-      fristen: { klarstellungVorAngebotKT: 5 },
+      fristen: { klarstellungVorAngebotKT: 3 },
     });
     nichtOffen.optionen.dringlichkeit = true;
     expect(klarstellungsWarnung(calculateSchedule(nichtOffen))).toContain('spätestens 6 KT');
@@ -668,34 +756,38 @@ describe('calculateSchedule — Vergabeordnungen VOB/A-EU, SektVO, VSVgV (Kern 1
     vvOk.optionen.dringlichkeit = true;
     expect(calculateSchedule(vvOk).meilensteine.find((m) => m.id === 'klarstellung_versand')!.warnungen).toEqual([]);
 
-    // … 3 KT nicht
     const vvWarnt = basisInput({
       vergabeordnung: 'vsvgv',
       verfahrensart: 'verhandlung_mit_tnw',
-      fristen: { klarstellungVorAngebotKT: 3, optimiertesAngebotKT: 0, finalesAngebotKT: 0 },
+      fristen: { klarstellungVorAngebotKT: 2, optimiertesAngebotKT: 0, finalesAngebotKT: 0 },
     });
     vvWarnt.optionen.dringlichkeit = true;
     expect(klarstellungsWarnung(calculateSchedule(vvWarnt))).toContain('spätestens 4 KT');
 
-    // Ohne Dringlichkeit gilt auch im Verhandlungsverfahren 6 KT
     const vvNormal = basisInput({
       vergabeordnung: 'vsvgv',
       verfahrensart: 'verhandlung_mit_tnw',
-      fristen: { klarstellungVorAngebotKT: 5, optimiertesAngebotKT: 0, finalesAngebotKT: 0 },
+      fristen: { klarstellungVorAngebotKT: 2, optimiertesAngebotKT: 0, finalesAngebotKT: 0 },
     });
-    expect(klarstellungsWarnung(calculateSchedule(vvNormal))).toContain('spätestens 6 KT');
+    const vvNormalKs = calculateSchedule(vvNormal).meilensteine.find((m) => m.id === 'klarstellung_versand')!;
+    expect(vvNormalKs.datum).toBe('2026-11-13');
+    expect(vvNormalKs.warnungen).toEqual([]);
+    expect(vvNormalKs.rechenweg).toContain(
+      '(Praxiswert; § 20 Abs. 5 VSVgV nennt für dieses Verhandlungsverfahren keine bezifferte Auskunftsfrist; der Abstand ist ein Planungswert)'
+    );
+    expect(vvNormalKs.rechenweg).not.toContain('gesetzliches Minimum');
 
-    // Ohne TNW gibt es kein beschleunigtes Verfahren (§ 20 Abs. 2 Satz 2
-    // nennt nur nicht offen + VV mit TNW) — konservativ bleiben 6 KT, und
-    // der Angebotsvorschlag bleibt 30 KT
+    // § 20 Abs. 5 VSVgV beziffert für das Verhandlungsverfahren ohne Teilnahmewettbewerb keinen Abstand.
     const ohneTnw = basisInput({
       vergabeordnung: 'vsvgv',
       verfahrensart: 'verhandlung_ohne_tnw',
-      fristen: { klarstellungVorAngebotKT: 5 },
+      fristen: { klarstellungVorAngebotKT: 3 },
     });
     ohneTnw.optionen.dringlichkeit = true;
-    const ohneTnwErgebnis = calculateSchedule(ohneTnw);
-    expect(klarstellungsWarnung(ohneTnwErgebnis)).toContain('spätestens 6 KT');
+    const ohneTnwKs = calculateSchedule(ohneTnw).meilensteine.find((m) => m.id === 'klarstellung_versand')!;
+    expect(ohneTnwKs.datum).toBe('2026-09-28');
+    expect(ohneTnwKs.warnungen).toEqual([]);
+    expect(ohneTnwKs.rechenweg).toContain('keine bezifferte Auskunftsfrist');
     expect(defaultFristen('vsvgv', 'verhandlung_ohne_tnw', ohneTnw.optionen).angebotsfristKT).toBe(30);
   });
 
@@ -778,7 +870,9 @@ describe('calculateSchedule — KonzVgV, UVgO, VOB/A 1. Abschnitt (Kern 1.6.0)',
       fristen: { angebotsfristKT: 8 },
     }));
     expect(freihaendig.meilensteine.find((m) => m.id === 'angebotsabgabe')!.warnungen).toEqual([]);
-    expect(freihaendig.warnungen.join(' ')).toContain('§ 3a Abs. 3 VOB/A');
+    expect(freihaendig.warnungen.join(' ')).toContain('§ 3a Abs. 3 Satz 1 VOB/A');
+    expect(freihaendig.warnungen.join(' ')).toContain('Auftragswert ohne Umsatzsteuer (§ 3a Abs. 3 Satz 2 VOB/A)');
+    expect(freihaendig.warnungen.join(' ')).toContain('Der Rechner legt für die Freihändige Vergabe keine feste Mindest-Angebotsfrist zugrunde');
   });
 
   it('Beschränkte Ausschreibung ohne TNW: einstufig, Start = Aufforderung zur Angebotsabgabe', () => {
@@ -838,13 +932,14 @@ describe('calculateSchedule — KonzVgV, UVgO, VOB/A 1. Abschnitt (Kern 1.6.0)',
   });
 
   it('KonzVgV: Wartefrist bleibt Teil der Kette; Klarstellungs-Minimum 6 KT nach § 18 KonzVgV', () => {
-    const result = calculateSchedule(basisInput({ vergabeordnung: 'konzvgv', fristen: { klarstellungVorAngebotKT: 5 } }));
+    const result = calculateSchedule(basisInput({ vergabeordnung: 'konzvgv', fristen: { klarstellungVorAngebotKT: 3 } }));
     expect(datumVon(result, 'wartefrist_ende')).toBeDefined();
     const abgabe = result.meilensteine.find((m) => m.id === 'angebotsabgabe')!;
     expect(abgabe.rechtsgrundlage).toBe('§ 27 Abs. 3 KonzVgV');
-    expect(
-      result.meilensteine.find((m) => m.id === 'klarstellung_versand')!.warnungen.join(' ')
-    ).toContain('§ 18 KonzVgV');
+    const ksWarnung = result.meilensteine.find((m) => m.id === 'klarstellung_versand')!.warnungen.join(' ');
+    expect(ksWarnung).toContain('§ 18 KonzVgV');
+    expect(ksWarnung).toContain('Die Folgen für die Angebotsfrist sind gesondert zu prüfen.');
+    expect(ksWarnung).not.toContain('richtet sich nach');
     expect(result.warnungen.join(' ')).toContain('§ 154 Nr. 4');
   });
 });
@@ -862,30 +957,81 @@ describe('calculateSchedule — fester Termin der Angebotsaufforderung (Kern 1.7
     // Angebotsfrist läuft ab dem festen Termin: 15.10. + 25 KT (elektronisch) = Mo 09.11.
     expect(datumVon(result, 'angebotsabgabe')).toBe('2026-11-09');
     expect(result.konflikte).toHaveLength(0);
-    // min-Attribut: frühestmöglich ist der Ablauf der Teilnahmefrist
-    expect(result.fruehesteStarts.angebotsaufforderung).toBe('2026-10-01');
+    expect(result.fruehesteStarts.angebotsaufforderung).toBe('2026-10-02');
   });
 
-  it('Termin vor dem Teilnahmefristende ⇒ harter Startkonflikt; gleichtägig ist zulässig', () => {
+  it('Termin vor dem Teilnahmefristende ⇒ harter Startkonflikt; am Tag des Fristablaufs nur mit Abgabe-Uhrzeit zulässig', () => {
     const zuFrueh = calculateSchedule(
       basisInput({ verfahrensart: 'verhandlung_mit_tnw', angebotsaufforderung: '2026-09-15' })
     );
     expect(zuFrueh.konflikte).toHaveLength(1);
     expect(zuFrueh.konflikte[0].option).toBe('angebotsaufforderung');
-    expect(zuFrueh.konflikte[0].fruehestens).toBe('2026-10-01');
-    expect(zuFrueh.konflikte[0].text).toContain('Ablauf der Teilnahmefrist');
+    expect(zuFrueh.konflikte[0].fruehestens).toBe('2026-10-02');
+    expect(zuFrueh.konflikte[0].text).toContain('liegt vor dem Ablauf der Teilnahmefrist (01.10.2026) — frühestmöglich ist der 02.10.2026.');
 
     const gleichtaegig = calculateSchedule(
       basisInput({ verfahrensart: 'verhandlung_mit_tnw', angebotsaufforderung: '2026-10-01' })
     );
-    expect(gleichtaegig.konflikte).toHaveLength(0);
+    expect(gleichtaegig.konflikte).toHaveLength(1);
+    expect(gleichtaegig.konflikte[0].gewaehlt).toBe('2026-10-01');
+    expect(gleichtaegig.konflikte[0].fruehestens).toBe('2026-10-02');
+    expect(gleichtaegig.konflikte[0].text).toBe(
+      'Der gewählte Termin der Aufforderung zur Angebotsabgabe (01.10.2026) fällt auf den letzten Tag der ' +
+        'Teilnahmefrist, die erst um 24:00 Uhr endet — frühestmöglich ist der 02.10.2026.'
+    );
+    const folgetag = calculateSchedule(
+      basisInput({ verfahrensart: 'verhandlung_mit_tnw', angebotsaufforderung: '2026-10-02' })
+    );
+    expect(folgetag.konflikte).toHaveLength(0);
+
+    const mitUhrzeit = basisInput({ verfahrensart: 'verhandlung_mit_tnw', angebotsaufforderung: '2026-10-02' });
+    mitUhrzeit.optionen.abgabeUhrzeit = '10:00';
+    const mitUhrzeitErgebnis = calculateSchedule(mitUhrzeit);
+    expect(datumVon(mitUhrzeitErgebnis, 'teilnahmefrist_ende')).toBe('2026-10-02');
+    expect(mitUhrzeitErgebnis.fruehesteStarts.angebotsaufforderung).toBe('2026-10-02');
+    expect(mitUhrzeitErgebnis.konflikte).toHaveLength(0);
+  });
+
+  it('berechnete Aufforderung fällt nicht auf den Tag eines Teilnahmeschlusses um 24:00 Uhr', () => {
+    const nullZeiten = (aenderungen: Partial<ScheduleInput> = {}): ScheduleInput => {
+      const input = basisInput({ verfahrensart: 'nicht_offen_mit_tnw', ...aenderungen });
+      input.interneFristen.teilnahmeBewertungAT = 0;
+      input.interneFristen.aufforderungVersandAT = 0;
+      return input;
+    };
+    const ohneUhrzeit = calculateSchedule(nullZeiten());
+    expect(datumVon(ohneUhrzeit, 'teilnahmefrist_ende')).toBe('2026-10-01');
+    expect(datumVon(ohneUhrzeit, 'teilnahme_bewertung_ende')).toBe('2026-10-01');
+    const auff = ohneUhrzeit.meilensteine.find((m) => m.id === 'angebotsaufforderung')!;
+    expect(auff.datum).toBe('2026-10-02');
+    expect(auff.rechenweg).toBe(
+      'Bewertung und Versand je 0 AT ergäben den 01.10.2026; die Teilnahmefrist endet erst um 24:00 Uhr dieses Tages → ' +
+        'Versand am folgenden Arbeitstag 02.10.2026'
+    );
+    expect(ohneUhrzeit.meilensteine.find((m) => m.id === 'teilnahme_bewertung_ende')!.rechenweg)
+      .toContain('die Teilnahmefrist endet erst um 24:00 Uhr dieses Tages');
+    expect(datumVon(ohneUhrzeit, 'angebotsabgabe')).toBe('2026-10-27');
+    const freitag = calculateSchedule(nullZeiten({ bekanntmachung: '2026-09-02' }));
+    expect(datumVon(freitag, 'teilnahmefrist_ende')).toBe('2026-10-02');
+    expect(freitag.fruehesteStarts.angebotsaufforderung).toBe('2026-10-03');
+    expect(datumVon(freitag, 'angebotsaufforderung')).toBe('2026-10-05');
+    const mitUhrzeit = nullZeiten();
+    mitUhrzeit.optionen.abgabeUhrzeit = '10:00';
+    const mitUhrzeitErgebnis = calculateSchedule(mitUhrzeit);
+    expect(datumVon(mitUhrzeitErgebnis, 'teilnahmefrist_ende')).toBe('2026-10-02');
+    expect(datumVon(mitUhrzeitErgebnis, 'angebotsaufforderung')).toBe('2026-10-02');
+    expect(mitUhrzeitErgebnis.meilensteine.find((m) => m.id === 'angebotsaufforderung')!.rechenweg)
+      .toBe('Versand am selben Tag (02.10.2026), 0 AT nach dem Ende der Bewertung der Teilnahmeanträge');
+    const standard = calculateSchedule(basisInput({ verfahrensart: 'nicht_offen_mit_tnw' }));
+    expect(datumVon(standard, 'angebotsaufforderung')).toBe('2026-10-16');
+    expect(standard.meilensteine.find((m) => m.id === 'teilnahme_bewertung_ende')!.rechenweg).not.toContain('24:00 Uhr');
   });
 
   it('ohne festen Termin: fruehesteStarts gesetzt, Berechnung wie bisher; ungültiger Termin ⇒ Warnung + Rückfall', () => {
     const ohne = basisInput({ verfahrensart: 'nicht_offen_mit_tnw' });
     ohne.interneFristen.teilnahmeBewertungAT = 5;
     const ohneErgebnis = calculateSchedule(ohne);
-    expect(ohneErgebnis.fruehesteStarts.angebotsaufforderung).toBe('2026-10-01');
+    expect(ohneErgebnis.fruehesteStarts.angebotsaufforderung).toBe('2026-10-02');
     // + 5 AT Bewertung = 08.10., Versand +1 AT (Kern 1.9.0) = 09.10.
     expect(datumVon(ohneErgebnis, 'angebotsaufforderung')).toBe('2026-10-09');
 
@@ -1354,5 +1500,681 @@ describe('calculateSchedule — Kern 1.9.0', () => {
     expect(zuFrueh.warnungen.join(' ')).toContain('endet vor der letzten Angebotsabgabe');
 
     expect(calculateSchedule(basisInput()).bindefrist).toBeUndefined();
+  });
+});
+
+describe('Veröffentlichungstag, Wartefrist und Bindefrist', () => {
+  const meilenstein = (result: ReturnType<typeof calculateSchedule>, id: string) =>
+    result.meilensteine.find((m) => m.id === id)!;
+  const STARTLABEL_VEROEFFENTLICHUNG = 'Absendung der Bekanntmachung oder angegebener späterer Veröffentlichungstag';
+
+  it('VOB/A-EU nennt die Ausgabe 2026 und den später angegebenen Veröffentlichungstag', () => {
+    const result = calculateSchedule(basisInput({ vergabeordnung: 'vob_a_eu' }));
+    const hinweise = result.warnungen.join(' ');
+    expect(hinweise).toContain('Ausgabe 2026 (BAnz AT 24.08.2026 B6)');
+    expect(hinweise).toContain('§ 12 EU Abs. 3 Nr. 4 VOB/A');
+    expect(hinweise).not.toContain('Ausgabe 2019');
+    expect(meilenstein(result, 'bekanntmachung').label).toBe(STARTLABEL_VEROEFFENTLICHUNG);
+    expect(meilenstein(result, 'angebotsabgabe').rechenweg).toContain('Tag nach dem maßgeblichen Starttermin zählt als Tag 1');
+  });
+
+  it('VSVgV nennt § 20 Abs. 2 Satz 3; ab der Aufforderung zählt wieder deren Absendung', () => {
+    const result = calculateSchedule(basisInput({ vergabeordnung: 'vsvgv', verfahrensart: 'nicht_offen_mit_tnw' }));
+    expect(result.warnungen.join(' ')).toContain('§ 20 Abs. 2 Satz 3 VSVgV');
+    expect(meilenstein(result, 'bekanntmachung').label).toBe(STARTLABEL_VEROEFFENTLICHUNG);
+    expect(meilenstein(result, 'teilnahmefrist_ende').rechenweg).toContain('Tag nach dem maßgeblichen Starttermin zählt als Tag 1');
+    expect(meilenstein(result, 'angebotsabgabe').rechenweg).toContain('Tag nach der Absendung zählt als Tag 1');
+  });
+
+  it('der Veröffentlichungshinweis erscheint nur bei Verfahren mit Bekanntmachung', () => {
+    const ohne = calculateSchedule(basisInput({ vergabeordnung: 'vob_a_eu', verfahrensart: 'verhandlung_ohne_tnw' }));
+    expect(ohne.warnungen.join(' ')).not.toContain('Veröffentlichungstag');
+    expect(meilenstein(ohne, 'bekanntmachung').label).toBe('Absendung der Aufforderung zur Angebotsabgabe');
+    expect(meilenstein(ohne, 'angebotsabgabe').rechenweg).toContain('Tag nach der Absendung zählt als Tag 1');
+    const vgv = calculateSchedule(basisInput());
+    expect(vgv.warnungen.join(' ')).not.toContain('Veröffentlichungstag');
+    expect(meilenstein(vgv, 'bekanntmachung').label).toBe('Absendung der Auftragsbekanntmachung');
+    expect(meilenstein(vgv, 'angebotsabgabe').rechenweg).toContain('Tag nach der Absendung zählt als Tag 1');
+  });
+
+  it('Regelfall: Wartefrist und Zuschlag bleiben gesetzliche Termine mit unveränderten Daten', () => {
+    const result = calculateSchedule(basisInput());
+    const warte = meilenstein(result, 'wartefrist_ende');
+    const zuschlag = meilenstein(result, 'zuschlag');
+    expect(warte.label).toBe('Ablauf der Wartefrist (§ 134 Abs. 2 GWB)');
+    expect(warte.fristTyp).toBe('gesetzlich');
+    expect(warte.rechtsgrundlage).toContain('§ 134 Abs. 2');
+    expect(warte.warnungen).toEqual([]);
+    expect(zuschlag.label).toBe('Frühestmöglicher Zuschlag (Vertragsschluss)');
+    expect(zuschlag.fristTyp).toBe('gesetzlich');
+    expect(zuschlag.rechtsgrundlage).toBe('§ 134 Abs. 2 GWB');
+  });
+
+  it('zu kurz eingegebene Wartefrist: Eingabetermine ohne Rechtsgrundlage, Norm nur in der Warnung', () => {
+    const kurz = calculateSchedule(basisInput({ fristen: { wartefristKT: 1 } }));
+    const warte = meilenstein(kurz, 'wartefrist_ende');
+    const zuschlag = meilenstein(kurz, 'zuschlag');
+    expect(datumVon(kurz, 'bieterinformation')).toBe('2026-10-27');
+    expect(warte.datum).toBe('2026-10-28');
+    expect(zuschlag.datum).toBe('2026-10-29');
+    expect(warte.fristTyp).toBe('eingabe');
+    expect(warte.label).toBe('Ende der eingegebenen Wartefrist');
+    expect(warte.rechtsgrundlage).toBeUndefined();
+    expect(warte.rechenweg).toContain('Ende nach eingegebener Dauer: 1 Kalendertag, gezählt ab dem Tag nach der Absendung');
+    expect(warte.rechenweg).not.toContain('§ 134');
+    expect(zuschlag.fristTyp).toBe('eingabe');
+    expect(zuschlag.label).toBe('Geplanter Zuschlag nach eingegebener Wartefrist');
+    expect(zuschlag.rechtsgrundlage).toBeUndefined();
+    const warnung = warte.warnungen.join(' ');
+    expect(warnung).toContain('unterschreitet die gesetzliche Frist von 10 KT');
+    expect(warnung).toContain('Der 10. Kalendertag nach dem geplanten Versand der Bieterinformation ist der 06.11.2026.');
+    expect(warnung).toContain('Die Folgen eines Verstoßes gegen § 134 GWB regelt § 135 Abs. 1 Nr. 1 GWB.');
+    expect(warnung).not.toMatch(/wäre .* unwirksam/);
+  });
+
+  it('neun statt zehn Tage: fällt beides auf das Wochenende, sind die Termine gleich und das Etikett bleibt neutral', () => {
+    const mitVersandAm = (wartefristKT?: number) => {
+      for (let infoVersandAT = 0; infoVersandAT <= 6; infoVersandAT += 1) {
+        const basis = basisInput();
+        const result = calculateSchedule({
+          ...basis,
+          interneFristen: { ...basis.interneFristen, infoVersandAT },
+          ...(wartefristKT === undefined ? {} : { fristen: { wartefristKT } }),
+        });
+        if (datumVon(result, 'bieterinformation') === '2026-10-29') return result;
+      }
+      throw new Error('Kein Plan mit Versand der Bieterinformation am 29.10.2026 gefunden.');
+    };
+    const regulaer = mitVersandAm();
+    const neun = mitVersandAm(9);
+    expect(datumVon(regulaer, 'wartefrist_ende')).toBe('2026-11-09');
+    expect(datumVon(neun, 'wartefrist_ende')).toBe('2026-11-09');
+    expect(datumVon(regulaer, 'zuschlag')).toBe('2026-11-10');
+    expect(datumVon(neun, 'zuschlag')).toBe('2026-11-10');
+    expect(meilenstein(neun, 'wartefrist_ende').rechenweg).toContain('Ende nach eingegebener Dauer: 9 Kalendertage, gezählt');
+    const zuschlag = meilenstein(neun, 'zuschlag');
+    expect(zuschlag.label).toBe('Geplanter Zuschlag nach eingegebener Wartefrist');
+    expect(zuschlag.label).not.toContain('vor Ablauf');
+    expect(meilenstein(neun, 'wartefrist_ende').warnungen.join(' ')).toContain(
+      'Der 10. Kalendertag nach dem geplanten Versand der Bieterinformation ist der 08.11.2026.'
+    );
+  });
+
+  it('Bindefristwarnung beschreibt den Datumskonflikt und gibt keine Maßnahme vor', () => {
+    for (const bindefrist of [{ termin: '2026-10-30' }, { tage: 20 }]) {
+      const result = calculateSchedule(basisInput({ fristen: { bindefrist } }));
+      const warnung = result.warnungen.find((w) => w.includes('Bindefrist'))!;
+      expect(warnung, JSON.stringify(bindefrist)).toContain('liegt nach dem Ende der Bindefrist');
+      expect(warnung).not.toContain('eingetragenen');
+      expect(warnung).toContain('Fristen und weiteres Vorgehen prüfen');
+      expect(warnung).not.toContain('Bindefrist verlängern');
+    }
+  });
+
+  it('Rechtsstand im Export nennt Monat und Jahr der Regelversion', () => {
+    const { rechtsstand } = calculateSchedule(basisInput());
+    expect(rechtsstand).toBe('Dezember 2026');
+    expect(rechtsstand.length).toBeLessThanOrEqual(112);
+  });
+});
+
+describe('calculateSchedule — verfahrensbezogene Hinweise und Fundstellen', () => {
+  const warnungAngebot = (input: ScheduleInput): string =>
+    calculateSchedule(input).meilensteine.find((m) => m.id === 'angebotsabgabe')!.warnungen.join(' ');
+  const rechtsgrundlage = (input: ScheduleInput, id = 'angebotsabgabe'): string | undefined =>
+    calculateSchedule(input).meilensteine.find((m) => m.id === id)!.rechtsgrundlage;
+
+  it('Termine des Referenzbeispiels unverändert (Kernversion: siehe Abschnitt zu Kern 1.10.0)', () => {
+    const result = calculateSchedule(basisInput());
+    expect(datumVon(result, 'angebotsabgabe')).toBe('2026-10-01');
+    expect(datumVon(result, 'klarstellung_versand')).toBe('2026-09-24');
+  });
+
+  it('VgV-Einvernehmen ohne feste Tageszahl, ohne Einigung mindestens zehn Tage (§ 16 Abs. 6, § 17 Abs. 7 VgV)', () => {
+    for (const kt of [7, 12]) {
+      const text = warnungAngebot(basisInput({ verfahrensart: 'nicht_offen_mit_tnw', fristen: { angebotsfristKT: kt } }));
+      expect(text).toContain(`Angebotsfrist von ${kt} KT liegt unter der regulären Mindestfrist von 25 KT (§ 16 Abs. 5 i. V. m. Abs. 8 VgV).`);
+      expect(text).not.toContain('unterschreitet die gesetzliche Mindestfrist');
+      expect(text).toContain('Mit Ausnahme oberster Bundesbehörden');
+      expect(text).toContain('eine feste Tageszahl nennt § 16 Abs. 6 Satz 1 VgV dafür nicht');
+      expect(text).toContain('nennt § 16 Abs. 6 Satz 2 VgV mindestens zehn Tage');
+      expect(text).not.toContain('Untergrenze 10 KT');
+      expect(text).not.toContain('Zulässig nur bei einvernehmlicher Festlegung');
+    }
+    const dringlich = basisInput({ verfahrensart: 'nicht_offen_mit_tnw', fristen: { angebotsfristKT: 7 } });
+    dringlich.optionen.dringlichkeit = true;
+    const dringlichText = warnungAngebot(dringlich);
+    expect(dringlichText).toContain('liegt unter der Mindestfrist von 10 KT (§ 16 Abs. 7 VgV)');
+    expect(dringlichText).toContain('§ 16 Abs. 6 Satz 2 VgV');
+    const vv = warnungAngebot(basisInput({
+      verfahrensart: 'verhandlung_mit_tnw',
+      fristen: { angebotsfristKT: 7, optimiertesAngebotKT: 0, finalesAngebotKT: 0 },
+    }));
+    expect(vv).toContain('(§ 17 Abs. 6 i. V. m. Abs. 9 VgV)');
+    expect(vv).toContain('§ 17 Abs. 7 Satz 1 VgV');
+    expect(warnungAngebot(basisInput({ verfahrensart: 'nicht_offen_mit_tnw' }))).toBe('');
+  });
+
+  it('Fundstelle der Angebotsfrist folgt Optionen und geplanter Dauer', () => {
+    expect(rechtsgrundlage(basisInput())).toBe('§ 15 Abs. 2 i. V. m. Abs. 4 VgV');
+    const papier = basisInput();
+    papier.optionen.elektronischeAbgabe = false;
+    expect(rechtsgrundlage(papier)).toBe('§ 15 Abs. 2 VgV');
+    expect(rechtsgrundlage(basisInput({ fristen: { angebotsfristKT: 40 } }))).toBe('§ 15 Abs. 2 VgV');
+    const ortsbegehung = basisInput();
+    ortsbegehung.optionen.ortsbegehung = true;
+    expect(rechtsgrundlage(ortsbegehung)).toBe('§ 15 Abs. 2 VgV');
+    const dringlich = basisInput();
+    dringlich.optionen.dringlichkeit = true;
+    expect(rechtsgrundlage(dringlich)).toBe('§ 15 Abs. 3 VgV');
+    expect(rechtsgrundlage(basisInput({ verfahrensart: 'nicht_offen_mit_tnw' }))).toBe('§ 16 Abs. 5 i. V. m. Abs. 8 VgV');
+    expect(rechtsgrundlage(basisInput({ verfahrensart: 'verhandlung_mit_tnw' }))).toBe('§ 17 Abs. 6 i. V. m. Abs. 9 VgV');
+    expect(rechtsgrundlage(basisInput({ vergabeordnung: 'sektvo' }))).toBe('§ 14 Abs. 2 i. V. m. Abs. 4 SektVO');
+    expect(rechtsgrundlage(basisInput({ vergabeordnung: 'vob_a_eu', verfahrensart: 'nicht_offen_mit_tnw' })))
+      .toBe('§ 10b EU Abs. 2 i. V. m. Abs. 4 VOB/A');
+    expect(rechtsgrundlage(basisInput({ vergabeordnung: 'vob_a_eu', verfahrensart: 'verhandlung_mit_tnw' })))
+      .toBe('§ 10c EU Abs. 1 i. V. m. § 10b EU Abs. 2 und 4 VOB/A');
+    expect(rechtsgrundlage(basisInput({ vergabeordnung: 'konzvgv', verfahrensart: 'verhandlung_mit_tnw' })))
+      .toBe('§ 27 Abs. 4 Satz 1 und 2 KonzVgV');
+    expect(rechtsgrundlage(basisInput({ vergabeordnung: 'konzvgv' }))).toBe('§ 27 Abs. 3 KonzVgV');
+    const vsvgvPapier = basisInput({ vergabeordnung: 'vsvgv', verfahrensart: 'nicht_offen_mit_tnw' });
+    vsvgvPapier.optionen.elektronischeAbgabe = false;
+    expect(rechtsgrundlage(vsvgvPapier, 'teilnahmefrist_ende')).toBe('§ 20 Abs. 2 Satz 1 VSVgV');
+    expect(rechtsgrundlage(vsvgvPapier)).toBe('§ 20 Abs. 3 Satz 1 VSVgV');
+    expect(warnungAngebot(basisInput({ fristen: { angebotsfristKT: 25 } })))
+      .toContain('Mindestfrist von 30 KT (§ 15 Abs. 2 i. V. m. Abs. 4 VgV)');
+  });
+
+  it('Verhandlungsverbot bei Bauleistungen mit der engen Ausnahme; VSVgV und SektVO ohne unbelegten Zusatz', () => {
+    const verbot = (vo: keyof typeof VERGABEORDNUNGEN, va: 'offen' | 'nicht_offen_mit_tnw' | 'beschraenkt_ohne_tnw'): string =>
+      VERGABEORDNUNGEN[vo].verfahren[va]!.verhandlungsverbot!;
+    for (const text of [verbot('vob_a_eu', 'offen'), verbot('vob_a_eu', 'nicht_offen_mit_tnw')]) {
+      expect(text).toContain('grundsätzlich unstatthaft (§ 15 EU Abs. 3 VOB/A)');
+      expect(text).toContain('Nebenangeboten oder Angeboten aufgrund eines Leistungsprogramms');
+      expect(text).toContain('Im Übrigen ist nur die Aufklärung zulässig (§ 15 EU Abs. 1 VOB/A).');
+    }
+    for (const text of [verbot('vob_a_1', 'offen'), verbot('vob_a_1', 'nicht_offen_mit_tnw'), verbot('vob_a_1', 'beschraenkt_ohne_tnw')]) {
+      expect(text).toContain('grundsätzlich unstatthaft (§ 15 Abs. 3 VOB/A)');
+      expect(text).toContain('unumgängliche technische Änderungen geringen Umfangs');
+    }
+    expect(verbot('vsvgv', 'nicht_offen_mit_tnw')).toBe('Verhandlungen im nicht offenen Verfahren sind unzulässig (§ 11 Abs. 2 VSVgV).');
+    expect(verbot('sektvo', 'offen')).toBe('Für das offene Verfahren nach § 14 SektVO ist in diesem Profil keine Verhandlungsrunde voreingestellt.');
+    expect(verbot('sektvo', 'nicht_offen_mit_tnw')).toContain('§ 15 SektVO ist in diesem Profil keine Verhandlungsrunde voreingestellt');
+    expect(verbot('vgv', 'offen')).toContain('§ 15 Abs. 5 Satz 2 VgV');
+  });
+
+  it('Hinweise am Wortlaut (UVgO § 13 Abs. 4, Sonderregeln, VOB/A § 19, VSVgV § 12 Abs. 2)', () => {
+    const hinweise = (input: ScheduleInput): string => calculateSchedule(input).warnungen.join(' ');
+    const uvgo = hinweise(basisInput({ vergabeordnung: 'uvgo' }));
+    expect(uvgo).toContain('zusätzliche wesentliche Informationen bereit oder ändert er die Vergabeunterlagen wesentlich');
+    expect(uvgo).toContain('soweit erforderlich, angemessen zu verlängern (§ 13 Abs. 4 UVgO)');
+    const uvgoBeschraenkt = hinweise(basisInput({ vergabeordnung: 'uvgo', verfahrensart: 'beschraenkt_ohne_tnw' }));
+    expect(uvgoBeschraenkt).toContain('Im Regelfall richtet sich die Zulässigkeit nach § 8 Abs. 3 UVgO');
+    expect(uvgoBeschraenkt).toContain('§ 51 Abs. 1 UVgO');
+    const uvgoVerhandlung = hinweise(basisInput({ vergabeordnung: 'uvgo', verfahrensart: 'verhandlung_ohne_tnw' }));
+    expect(uvgoVerhandlung).toContain('Der Rechner plant die Variante mit Aufforderung zur Angebotsabgabe');
+    expect(uvgoVerhandlung).toContain('§ 12 Abs. 3 UVgO');
+    expect(hinweise(basisInput({ vergabeordnung: 'uvgo', verfahrensart: 'verhandlung_mit_tnw' }))).toContain('§ 49 Abs. 1 UVgO');
+    const vob = hinweise(basisInput({ vergabeordnung: 'vob_a_1' }));
+    expect(vob).toContain('sollen unverzüglich unterrichtet werden');
+    expect(vob).toContain('sobald der Zuschlag erteilt ist (§ 19 Abs. 1 VOB/A)');
+    expect(vob).toContain('15 Kalendertagen nach Eingang ihres in Textform gestellten Antrags in Textform mitzuteilen');
+    expect(vob).toContain('Merkmale und Vorteile des erfolgreichen Angebots sowie der Name des erfolgreichen Bieters (§ 19 Abs. 2 VOB/A)');
+    expect(vob).not.toContain('Auf Verlangen sind die Gründe');
+    expect(vob).not.toContain('in der Regel nach Zuschlagserteilung');
+    expect(hinweise(basisInput({ vergabeordnung: 'vob_a_1', verfahrensart: 'beschraenkt_ohne_tnw' })))
+      .toContain('ohne Umsatzsteuer (§ 3a Abs. 2 Satz 1 Nr. 1 VOB/A) oder in den Fällen des § 3a Abs. 2 Satz 1 Nr. 2 und 3 VOB/A');
+    const vsvgv = hinweise(basisInput({ vergabeordnung: 'vsvgv', verfahrensart: 'verhandlung_ohne_tnw' }));
+    expect(vsvgv).toContain('in der Bekanntmachung gemäß § 35 VSVgV zu begründen (§ 12 Abs. 2 VSVgV)');
+    expect(vsvgv).not.toContain('Zulässigkeitsgrund dokumentieren (§ 12 Abs. 2 VSVgV)');
+  });
+
+  it('Dringlichkeit unterscheidet gesetzliche Frist, bloßen Fristvorschlag und „keine gesonderten Fristen"', () => {
+    expect(dringlichkeitsArt(VERGABEORDNUNGEN.vgv.verfahren.offen)).toBe('gesetzlich');
+    expect(dringlichkeitsArt(VERGABEORDNUNGEN.vsvgv.verfahren.verhandlung_mit_tnw)).toBe('gesetzlich');
+    expect(dringlichkeitsArt(VERGABEORDNUNGEN.vgv.verfahren.verhandlung_ohne_tnw)).toBe('vorschlag');
+    expect(dringlichkeitsArt(VERGABEORDNUNGEN.vob_a_eu.verfahren.verhandlung_ohne_tnw)).toBe('vorschlag');
+    expect(dringlichkeitsArt(VERGABEORDNUNGEN.vob_a_1.verfahren.offen)).toBe('vorschlag');
+    expect(dringlichkeitsArt(VERGABEORDNUNGEN.uvgo.verfahren.offen)).toBe('keine');
+    expect(dringlichkeitsArt(VERGABEORDNUNGEN.sektvo.verfahren.nicht_offen_mit_tnw)).toBe('keine');
+    expect(dringlichkeitsArt(undefined)).toBe('keine');
+
+    const hinweise = (aenderungen: Partial<ScheduleInput>): string => {
+      const input = basisInput(aenderungen);
+      input.optionen.dringlichkeit = true;
+      return calculateSchedule(input).warnungen.join(' ');
+    };
+    const vgvOhne = hinweise({ verfahrensart: 'verhandlung_ohne_tnw' });
+    expect(vgvOhne).toContain('Der Rechner setzt den Fristvorschlag auf 10 KT. Das ist ein Praxisvorschlag, keine gesetzliche Dringlichkeitsfrist');
+    expect(vgvOhne).not.toContain('Die verkürzten Fristen');
+    const bau = hinweise({ vergabeordnung: 'vob_a_1' });
+    expect(bau).toContain('Die Untergrenze von 10 KT (§ 10 Abs. 1 Satz 1 VOB/A) bleibt unverändert');
+    expect(bau).not.toContain('Die verkürzten Fristen');
+    expect(hinweise({ vergabeordnung: 'vob_a_eu', verfahrensart: 'verhandlung_ohne_tnw' }))
+      .toContain('Die Untergrenze von 10 KT (§ 10c EU Abs. 2 VOB/A) bleibt unverändert');
+    for (const text of [vgvOhne, bau, hinweise({}), hinweise({ vergabeordnung: 'uvgo' })]) {
+      const treffer = ['Die verkürzten Fristen', 'Der Rechner setzt den Fristvorschlag', 'keine gesonderten Dringlichkeitsfristen']
+        .filter((muster) => text.includes(muster));
+      expect(treffer).toHaveLength(1);
+    }
+  });
+
+  it('Bieterinformation als unverzüglicher Versand; Bearbeitungszeit nur mit Vorbehalt', () => {
+    const ohne = calculateSchedule(basisInput()).meilensteine.find((m) => m.id === 'bieterinformation')!;
+    expect(ohne.rechenweg).toContain('unverzüglicher Versand in Textform an die betroffenen Bieter und an Bewerber');
+    expect(ohne.rechenweg).toContain('(§ 134 Abs. 1 GWB)');
+    expect(ohne.rechenweg).not.toContain('nur einplanen');
+    const mitZeit = basisInput();
+    mitZeit.interneFristen.infoVersandAT = 2;
+    const mit = calculateSchedule(mitZeit).meilensteine.find((m) => m.id === 'bieterinformation')!;
+    expect(mit.rechenweg).toContain('zusätzliche Bearbeitungszeit nur einplanen, soweit sie mit dem unverzüglichen Versand vereinbar ist');
+    expect(mit.datum).toBe(addArbeitstageTest(datumVon(calculateSchedule(mitZeit), 'interner_zuschlag')!, 2));
+  });
+});
+
+describe('calculateSchedule — Fristoptionen und Vorschlagswerte', () => {
+  const optionen = basisInput().optionen;
+  const meilenstein = (input: ScheduleInput, id: string) => calculateSchedule(input).meilensteine.find((m) => m.id === id)!;
+  const hinweise = (input: ScheduleInput): string => calculateSchedule(input).warnungen.join(' ');
+  const mit = (aenderungen: Partial<ScheduleInput>, opt: Partial<ScheduleInput['optionen']>): ScheduleInput => {
+    const input = basisInput(aenderungen);
+    input.optionen = { ...input.optionen, ...opt };
+    return input;
+  };
+
+  it('Kernversion 1.10.0; ohne die neuen Optionen bleiben die Termine des Referenzbeispiels unverändert', () => {
+    expect(RECHENKERN_VERSION).toBe('1.10.0');
+    const result = calculateSchedule(basisInput());
+    expect(datumVon(result, 'angebotsabgabe')).toBe('2026-10-01');
+    expect(datumVon(result, 'klarstellung_versand')).toBe('2026-09-24');
+    expect(datumVon(result, 'zuschlag')).toBe('2026-11-09');
+  });
+
+  it('besondere Zugangsbedingungen verlängern Fristvorschlag und Mindestfrist um fünf Tage (VgV)', () => {
+    expect(defaultFristen('vgv', 'offen', { ...optionen, besondereZugangsbedingungen: true }).angebotsfristKT).toBe(35);
+    expect(defaultFristen('vgv', 'offen', { ...optionen, elektronischeAbgabe: false, besondereZugangsbedingungen: true }).angebotsfristKT).toBe(40);
+    expect(zugangsVerlaengerung('vgv', 'offen', { ...optionen, besondereZugangsbedingungen: true })).toEqual({ kt: 5, norm: '§ 41 Abs. 2 und 3 VgV' });
+    expect(zugangsVerlaengerung('vgv', 'offen', optionen)).toBeUndefined();
+    const vorschlag = meilenstein(mit({}, { besondereZugangsbedingungen: true }), 'angebotsabgabe');
+    expect(vorschlag.datum).toBe('2026-10-06');
+    expect(vorschlag.rechtsgrundlage).toBe('§ 15 Abs. 2 i. V. m. Abs. 4 VgV, § 41 Abs. 2 und 3 VgV');
+    expect(vorschlag.warnungen).toEqual([]);
+    const zuKurz = meilenstein(mit({ fristen: { angebotsfristKT: 30 } }, { besondereZugangsbedingungen: true }), 'angebotsabgabe');
+    expect(zuKurz.warnungen.join(' ')).toContain(
+      'Angebotsfrist von 30 KT unterschreitet die gesetzliche Mindestfrist von 35 KT (§ 15 Abs. 2 i. V. m. Abs. 4 VgV, § 41 Abs. 2 und 3 VgV).'
+    );
+    expect(meilenstein(mit({}, { elektronischeAbgabe: false, besondereZugangsbedingungen: true }), 'angebotsabgabe').rechtsgrundlage)
+      .toBe('§ 15 Abs. 2 VgV, § 41 Abs. 2 und 3 VgV');
+    const text = hinweise(mit({}, { besondereZugangsbedingungen: true }));
+    expect(text).toContain('Fristvorschlag und Mindestfrist enthalten die Verlängerung um 5 KT (§ 41 Abs. 2 und 3 VgV).');
+    expect(text).toContain('ausschließlich in der Abgabe einer Verschwiegenheitserklärung besteht (§ 41 Abs. 3 Satz 2 VgV)');
+    expect(text).toContain('die Verlängerung wegen der Übermittlung auf einem anderen Weg (§ 41 Abs. 2 VgV) bleibt davon unberührt');
+    expect(hinweise(basisInput())).not.toContain('Besondere Zugangsbedingungen');
+    for (const vo of ['vgv', 'sektvo', 'vob_a_eu'] as const) {
+      expect(VERGABEORDNUNGEN[vo].zugangsbedingungen?.hinweis).toBe('Anderer Weg oder Vertraulichkeitsschutz: fünf Tage länger');
+      expect(VERGABEORDNUNGEN[vo].zugangsbedingungen?.hinweisOhneVerlaengerung).toBe('Bei gesetzlicher Dringlichkeitsfrist keine Verlängerung');
+    }
+  });
+
+  it('Vorbehalt des § 20 Abs. 3 VgV und Fristweg ohne Einigung bei gewählter Zugangsoption', () => {
+    const mitZugang = meilenstein(mit({ fristen: { klarstellungVorAngebotKT: 1 } }, { besondereZugangsbedingungen: true }), 'klarstellung_versand');
+    expect(mitZugang.datum).toBe('2026-10-05');
+    const warnung = mitZugang.warnungen.join(' ');
+    expect(warnung).toContain('sind spätestens 6 KT vorgesehen (§ 20 Abs. 3 Satz 1 Nr. 1 VgV).');
+    expect(warnung).toContain('Nach seinem Wortlaut gilt § 20 Abs. 3 VgV „abgesehen von den in § 41 Absatz 2 und 3 geregelten Fällen"; die Folgen der besonderen Zugangsbedingungen richten sich nach § 41 VgV.');
+    expect(mitZugang.rechenweg).toContain('gesetzliches Minimum 6 KT, § 20 Abs. 3 Satz 1 Nr. 1 VgV; nach seinem Wortlaut gilt § 20 Abs. 3 VgV „abgesehen von');
+    expect(meilenstein(mit({}, { besondereZugangsbedingungen: true }), 'klarstellung_versand').rechenweg).toContain('abgesehen von den in § 41 Absatz 2 und 3 geregelten Fällen');
+    const ohneOption = meilenstein(basisInput({ fristen: { klarstellungVorAngebotKT: 1 } }), 'klarstellung_versand');
+    expect(ohneOption.warnungen.join(' ')).not.toContain('abgesehen von');
+    expect(ohneOption.rechenweg).not.toContain('abgesehen von');
+    for (const vo of ['sektvo', 'vob_a_eu'] as const) {
+      const andere = meilenstein(mit({ vergabeordnung: vo, fristen: { klarstellungVorAngebotKT: 1 } }, { besondereZugangsbedingungen: true }), 'klarstellung_versand');
+      expect(andere.warnungen.join(' ')).toContain('sind spätestens 6 KT vorgesehen');
+      expect(andere.warnungen.join(' ')).not.toContain('abgesehen von');
+    }
+
+    for (const [va, norm] of [['nicht_offen_mit_tnw', '§ 16 Abs. 6 Satz 2 VgV'], ['verhandlung_mit_tnw', '§ 17 Abs. 7 Satz 2 VgV']] as const) {
+      const text = meilenstein(
+        mit({ verfahrensart: va, fristen: { angebotsfristKT: 12, optimiertesAngebotKT: 0, finalesAngebotKT: 0 } }, { besondereZugangsbedingungen: true }),
+        'angebotsabgabe'
+      ).warnungen.join(' ');
+      expect(text).toContain('liegt unter der regulären Mindestfrist von 30 KT');
+      expect(text).toContain(`nennt ${norm} mindestens zehn Tage`);
+      expect(text).toContain(
+        'Mit der Verlängerung wegen besonderer Zugangsbedingungen (§ 41 Abs. 2 und 3 VgV) sind es ohne einvernehmliche ' +
+          'Festlegung mindestens 15 Tage; eine Ausnahme für einvernehmlich festgelegte Fristen nennt die Vorschrift nicht.'
+      );
+    }
+    const ohne = meilenstein(basisInput({ verfahrensart: 'nicht_offen_mit_tnw', fristen: { angebotsfristKT: 12 } }), 'angebotsabgabe').warnungen.join(' ');
+    expect(ohne).not.toContain('mindestens 15 Tage');
+    const dringlich = meilenstein(
+      mit({ verfahrensart: 'nicht_offen_mit_tnw', fristen: { angebotsfristKT: 7 } }, { besondereZugangsbedingungen: true, dringlichkeit: true }),
+      'angebotsabgabe'
+    ).warnungen.join(' ');
+    expect(dringlich).toContain('liegt unter der Mindestfrist von 10 KT (§ 16 Abs. 7 VgV)');
+    expect(dringlich).not.toContain('mindestens 15 Tage');
+  });
+
+  it('keine Verlängerung bei gesetzlicher Dringlichkeitsfrist; Praxisvorschläge behalten sie', () => {
+    const dringlich = { ...optionen, besondereZugangsbedingungen: true, dringlichkeit: true };
+    expect(defaultFristen('vgv', 'offen', dringlich).angebotsfristKT).toBe(15);
+    expect(zugangsVerlaengerung('vgv', 'offen', dringlich)).toBeUndefined();
+    const abgabe = meilenstein(mit({}, { besondereZugangsbedingungen: true, dringlichkeit: true }), 'angebotsabgabe');
+    expect(abgabe.rechtsgrundlage).toBe('§ 15 Abs. 3 VgV');
+    expect(hinweise(mit({}, { besondereZugangsbedingungen: true, dringlichkeit: true }))).toContain(
+      'Bei hinreichend begründeter Dringlichkeit (§ 15 Abs. 3 VgV) verlängert sich die Angebotsfrist nicht (§ 41 Abs. 2 und 3 VgV).'
+    );
+    expect(defaultFristen('vgv', 'verhandlung_ohne_tnw', { ...optionen, besondereZugangsbedingungen: true }).angebotsfristKT).toBe(30);
+    expect(defaultFristen('vgv', 'verhandlung_ohne_tnw', dringlich).angebotsfristKT).toBe(15);
+    expect(hinweise(mit({ verfahrensart: 'verhandlung_ohne_tnw' }, { besondereZugangsbedingungen: true })))
+      .toContain('Der Fristvorschlag enthält die Verlängerung um 5 KT (§ 41 Abs. 2 und 3 VgV).');
+    expect(defaultFristen('vob_a_eu', 'verhandlung_ohne_tnw', dringlich).angebotsfristKT).toBe(15);
+    const bau = mit(
+      { vergabeordnung: 'vob_a_eu', verfahrensart: 'verhandlung_ohne_tnw', fristen: { angebotsfristKT: 12 } },
+      { besondereZugangsbedingungen: true, dringlichkeit: true }
+    );
+    expect(meilenstein(bau, 'angebotsabgabe').warnungen.join(' ')).toContain(
+      'unterschreitet die gesetzliche Mindestfrist von 15 KT (§ 10c EU Abs. 2 VOB/A, § 11b EU Abs. 1 und 2 VOB/A).'
+    );
+    expect(hinweise(bau)).toContain(
+      'Der Rechner setzt den Fristvorschlag auf 15 KT. Die Untergrenze von 15 KT (§ 10c EU Abs. 2 VOB/A, § 11b EU Abs. 1 und 2 VOB/A) bleibt unverändert'
+    );
+    expect(defaultFristen('vob_a_eu', 'offen', { ...optionen, besondereZugangsbedingungen: true }).angebotsfristKT).toBe(35);
+  });
+
+  it('SektVO verlängert die ohne Einvernehmen geltende Mindestfrist; Ordnungen ohne Regel bleiben unberührt', () => {
+    const sektvo = mit(
+      { vergabeordnung: 'sektvo', verfahrensart: 'nicht_offen_mit_tnw', fristen: { angebotsfristKT: 12 } },
+      { besondereZugangsbedingungen: true }
+    );
+    expect(defaultFristen('sektvo', 'nicht_offen_mit_tnw', sektvo.optionen).angebotsfristKT).toBe(35);
+    const abgabe = meilenstein(sektvo, 'angebotsabgabe');
+    expect(abgabe.warnungen.join(' ')).toContain(
+      'unterschreitet die ohne einvernehmliche Festlegung geltende Mindestfrist von 15 KT (§ 15 Abs. 3 SektVO, § 41 Abs. 3 und 4 SektVO)'
+    );
+    expect(abgabe.rechenweg).toContain('ohne einvernehmliche Festlegung mindestens 15 KT, § 15 Abs. 3 SektVO, § 41 Abs. 3 und 4 SektVO');
+    expect(hinweise(sektvo)).toContain('im gegenseitigen Einvernehmen festgelegt wurde (§ 41 Abs. 3 Satz 2 und Abs. 4 Satz 2 SektVO)');
+    expect(hinweise(sektvo)).toContain('die Verlängerung wegen der Bereitstellung auf einem anderen Weg (§ 41 Abs. 3 SektVO) bleibt davon unberührt');
+    expect(meilenstein(mit(
+      { vergabeordnung: 'sektvo', verfahrensart: 'nicht_offen_mit_tnw', fristen: { angebotsfristKT: 15 } },
+      { besondereZugangsbedingungen: true }
+    ), 'angebotsabgabe').warnungen).toEqual([]);
+    expect(defaultFristen('sektvo', 'offen', { ...optionen, besondereZugangsbedingungen: true }).angebotsfristKT).toBe(35);
+    expect(defaultFristen('sektvo', 'offen', { ...optionen, besondereZugangsbedingungen: true, dringlichkeit: true }).angebotsfristKT).toBe(15);
+    for (const vo of ['vsvgv', 'konzvgv', 'uvgo', 'vob_a_1'] as const) {
+      expect(VERGABEORDNUNGEN[vo].zugangsbedingungen).toBeUndefined();
+    }
+    expect(defaultFristen('uvgo', 'offen', { ...optionen, besondereZugangsbedingungen: true }).angebotsfristKT).toBe(21);
+    expect(hinweise(mit({ vergabeordnung: 'uvgo' }, { besondereZugangsbedingungen: true }))).not.toContain('Besondere Zugangsbedingungen');
+    expect(defaultFristen('konzvgv', 'verhandlung_mit_tnw', { ...optionen, besondereZugangsbedingungen: true }).angebotsfristKT).toBe(17);
+  });
+
+  it('Dringlichkeit getrennt für Teilnahme- und Angebotsfrist (VgV, VOB/A-EU mit Teilnahmewettbewerb)', () => {
+    expect(dringlichkeitGetrennt(VERGABEORDNUNGEN.vgv, VERGABEORDNUNGEN.vgv.verfahren.nicht_offen_mit_tnw)).toBe(true);
+    expect(dringlichkeitGetrennt(VERGABEORDNUNGEN.vgv, VERGABEORDNUNGEN.vgv.verfahren.verhandlung_mit_tnw)).toBe(true);
+    expect(dringlichkeitGetrennt(VERGABEORDNUNGEN.vob_a_eu, VERGABEORDNUNGEN.vob_a_eu.verfahren.nicht_offen_mit_tnw)).toBe(true);
+    expect(dringlichkeitGetrennt(VERGABEORDNUNGEN.vgv, VERGABEORDNUNGEN.vgv.verfahren.offen)).toBe(false);
+    expect(dringlichkeitGetrennt(VERGABEORDNUNGEN.sektvo, VERGABEORDNUNGEN.sektvo.verfahren.nicht_offen_mit_tnw)).toBe(false);
+    expect(dringlichkeitGetrennt(VERGABEORDNUNGEN.vsvgv, VERGABEORDNUNGEN.vsvgv.verfahren.nicht_offen_mit_tnw)).toBe(false);
+    expect(dringlichkeitGetrennt(VERGABEORDNUNGEN.vgv, undefined)).toBe(false);
+    expect(dringlichkeitsArtAngebot(VERGABEORDNUNGEN.vgv.verfahren.nicht_offen_mit_tnw)).toBe('gesetzlich');
+    expect(dringlichkeitsArtAngebot(VERGABEORDNUNGEN.vsvgv.verfahren.verhandlung_mit_tnw)).toBe('keine');
+    expect(dringlichkeitsArtAngebot(VERGABEORDNUNGEN.vgv.verfahren.verhandlung_ohne_tnw)).toBe('vorschlag');
+    expect(dringlichkeitsArtAngebot(undefined)).toBe('keine');
+
+    const nurTeilnahme = defaultFristen('vgv', 'nicht_offen_mit_tnw', { ...optionen, dringlichkeitTeilnahme: true });
+    expect(nurTeilnahme.teilnahmefristKT).toBe(15);
+    expect(nurTeilnahme.angebotsfristKT).toBe(25);
+    const nurAngebot = defaultFristen('vgv', 'nicht_offen_mit_tnw', { ...optionen, dringlichkeit: true, dringlichkeitTeilnahme: false });
+    expect(nurAngebot.teilnahmefristKT).toBe(30);
+    expect(nurAngebot.angebotsfristKT).toBe(10);
+    const alt = defaultFristen('vgv', 'nicht_offen_mit_tnw', { ...optionen, dringlichkeit: true });
+    expect(alt.teilnahmefristKT).toBe(15);
+    expect(alt.angebotsfristKT).toBe(10);
+    const bau = defaultFristen('vob_a_eu', 'verhandlung_mit_tnw', { ...optionen, dringlichkeitTeilnahme: true });
+    expect(bau.teilnahmefristKT).toBe(15);
+    expect(bau.angebotsfristKT).toBe(25);
+    const vsvgv = defaultFristen('vsvgv', 'nicht_offen_mit_tnw', { ...optionen, dringlichkeit: true, dringlichkeitTeilnahme: false });
+    expect(vsvgv.teilnahmefristKT).toBe(10);
+    expect(vsvgv.angebotsfristKT).toBe(10);
+    expect(defaultFristen('vsvgv', 'nicht_offen_mit_tnw', { ...optionen, dringlichkeitTeilnahme: true }).teilnahmefristKT).toBe(30);
+  });
+
+  it('Fundstellen, Mindestprüfung, Auskunftsabstand und Hinweis folgen der gewählten Frist', () => {
+    const nurTeilnahme = mit(
+      { verfahrensart: 'nicht_offen_mit_tnw', fristen: { klarstellungVorAngebotKT: 5 } },
+      { dringlichkeitTeilnahme: true }
+    );
+    expect(meilenstein(nurTeilnahme, 'teilnahmefrist_ende').datum).toBe('2026-09-16');
+    expect(meilenstein(nurTeilnahme, 'teilnahmefrist_ende').rechtsgrundlage).toBe('§ 16 Abs. 3 VgV');
+    expect(meilenstein(nurTeilnahme, 'angebotsabgabe').rechtsgrundlage).toBe('§ 16 Abs. 5 i. V. m. Abs. 8 VgV');
+    expect(meilenstein(nurTeilnahme, 'klarstellung_versand').warnungen.join(' ')).toContain('sind spätestens 6 KT vorgesehen');
+    const textTeilnahme = hinweise(nurTeilnahme);
+    expect(textTeilnahme).toContain('Dringlichkeit bei der Teilnahmefrist: Die verkürzte Mindestfrist (§ 16 Abs. 3 VgV)');
+    expect(textTeilnahme).toContain('Für die Angebotsfrist gilt die reguläre Mindestfrist.');
+    expect(textTeilnahme).not.toContain('Beschleunigtes Verfahren');
+
+    const nurAngebot = mit(
+      { verfahrensart: 'nicht_offen_mit_tnw', fristen: { klarstellungVorAngebotKT: 5 } },
+      { dringlichkeit: true, dringlichkeitTeilnahme: false }
+    );
+    expect(meilenstein(nurAngebot, 'teilnahmefrist_ende').datum).toBe('2026-10-01');
+    expect(meilenstein(nurAngebot, 'teilnahmefrist_ende').rechtsgrundlage).toBe('§ 16 Abs. 2 VgV');
+    expect(meilenstein(nurAngebot, 'angebotsabgabe').rechtsgrundlage).toBe('§ 16 Abs. 7 VgV');
+    expect(meilenstein(nurAngebot, 'klarstellung_versand').warnungen).toEqual([]);
+    expect(meilenstein(nurAngebot, 'klarstellung_versand').rechenweg).toContain('gesetzliches Minimum 4 KT');
+    const textAngebot = hinweise(nurAngebot);
+    expect(textAngebot).toContain('Dringlichkeit bei der Angebotsfrist: Die verkürzte Mindestfrist (§ 16 Abs. 7 VgV)');
+    expect(textAngebot).toContain('Für die Teilnahmefrist gilt die reguläre Mindestfrist.');
+    const kurzeTeilnahme = mit(
+      { verfahrensart: 'nicht_offen_mit_tnw', fristen: { teilnahmefristKT: 20 } },
+      { dringlichkeit: true, dringlichkeitTeilnahme: false }
+    );
+    expect(meilenstein(kurzeTeilnahme, 'teilnahmefrist_ende').warnungen.join(' '))
+      .toContain('Teilnahmefrist von 20 KT unterschreitet die gesetzliche Mindestfrist von 30 KT (§ 16 Abs. 2 VgV).');
+
+    const beide = hinweise(mit({ verfahrensart: 'nicht_offen_mit_tnw' }, { dringlichkeit: true, dringlichkeitTeilnahme: true }));
+    expect(beide).toContain('Beschleunigtes Verfahren: Die verkürzten Fristen setzen eine hinreichend begründete Dringlichkeit voraus');
+    expect(beide).toContain('Die Voraussetzung ist für Teilnahme- und Angebotsfrist je gesondert zu prüfen.');
+    expect(hinweise(mit({}, { dringlichkeit: true }))).not.toContain('je gesondert zu prüfen');
+    expect(hinweise(mit({ vergabeordnung: 'vsvgv', verfahrensart: 'nicht_offen_mit_tnw' }, { dringlichkeit: true })))
+      .not.toContain('je gesondert zu prüfen');
+
+    const bau = mit(
+      { vergabeordnung: 'vob_a_eu', verfahrensart: 'nicht_offen_mit_tnw', fristen: { klarstellungVorAngebotKT: 5 } },
+      { dringlichkeitTeilnahme: true }
+    );
+    expect(meilenstein(bau, 'teilnahmefrist_ende').rechtsgrundlage).toBe('§ 10b EU Abs. 5 Nr. 1 VOB/A');
+    expect(meilenstein(bau, 'angebotsabgabe').rechtsgrundlage).toBe('§ 10b EU Abs. 2 i. V. m. Abs. 4 VOB/A');
+    expect(meilenstein(bau, 'klarstellung_versand').warnungen.join(' ')).toContain('sind spätestens 6 KT vorgesehen');
+    expect(hinweise(bau)).toContain('Dringlichkeit bei der Teilnahmefrist: Die verkürzte Mindestfrist (§ 10b EU Abs. 5 Nr. 1 VOB/A)');
+  });
+
+  it('Zeit für die Ortsbesichtigung auch bei Dringlichkeit; VOB/A-EU verlangt mehr als die Mindestfrist', () => {
+    const beides = { ...optionen, dringlichkeit: true, ortsbegehung: true };
+    expect(defaultFristen('vob_a_eu', 'offen', beides).angebotsfristKT).toBe(20);
+    expect(defaultFristen('vsvgv', 'nicht_offen_mit_tnw', beides).angebotsfristKT).toBe(15);
+    expect(defaultFristen('vob_a_1', 'offen', beides).angebotsfristKT).toBe(15);
+    expect(defaultFristen('vgv', 'offen', { ...optionen, ortsbegehung: true }).angebotsfristKT).toBe(35);
+    const vgv = mit({}, { dringlichkeit: true, ortsbegehung: true });
+    expect(meilenstein(vgv, 'angebotsabgabe').datum).toBe('2026-09-21');
+    expect(meilenstein(vgv, 'angebotsabgabe').rechtsgrundlage).toBe('§ 15 Abs. 3 VgV');
+    expect(hinweise(vgv)).toContain(
+      'Ortsbesichtigung: Der Fristvorschlag enthält 5 zusätzliche Kalendertage als Praxiswert, auch bei Dringlichkeit. ' +
+        'Welche Zeit die Besichtigung oder Einsichtnahme erfordert, ist im Einzelfall zu bemessen (§ 20 Abs. 2 VgV).'
+    );
+    expect(hinweise(mit({}, { ortsbegehung: true }))).toContain('5 zusätzliche Kalendertage als Praxiswert. Welche Zeit');
+    expect(hinweise(basisInput())).not.toContain('Ortsbesichtigung:');
+    const fundstellen = { vgv: '§ 20 Abs. 2 VgV', vob_a_eu: '§ 10 EU Abs. 2 VOB/A', sektvo: '§ 16 Abs. 2 SektVO', vsvgv: '§ 20 Abs. 6 VSVgV', konzvgv: '§ 27 Abs. 2 KonzVgV', uvgo: '§ 13 Abs. 3 UVgO', vob_a_1: '§ 10 Abs. 1 Satz 2 VOB/A' } as const;
+    for (const [vo, norm] of Object.entries(fundstellen)) {
+      expect(VERGABEORDNUNGEN[vo as keyof typeof fundstellen].ortsbesichtigung?.norm).toBe(norm);
+    }
+    const bauGleich = mit({ vergabeordnung: 'vob_a_eu', fristen: { angebotsfristKT: 15 } }, { dringlichkeit: true, ortsbegehung: true });
+    expect(meilenstein(bauGleich, 'angebotsabgabe').warnungen.join(' ')).toContain(
+      'Ortsbesichtigung erforderlich: Die Angebotsfrist von 15 KT endet am 16.09.2026 und damit nicht später als die ' +
+        'Mindestfrist von 15 KT (16.09.2026). § 10 EU Abs. 2 VOB/A verlangt längere Fristen als die Mindestfristen'
+    );
+    for (const [kt, ende, warnt] of [[15, '2026-09-28', true], [16, '2026-09-28', true], [17, '2026-09-28', true], [18, '2026-09-29', false]] as const) {
+      const abgabe = meilenstein(
+        mit({ vergabeordnung: 'vob_a_eu', bekanntmachung: '2026-09-11', fristen: { angebotsfristKT: kt } }, { dringlichkeit: true, ortsbegehung: true }),
+        'angebotsabgabe'
+      );
+      expect(abgabe.datum).toBe(ende);
+      expect(abgabe.warnungen.some((w) => w.startsWith('Ortsbesichtigung erforderlich'))).toBe(warnt);
+      if (warnt) expect(abgabe.warnungen.join(' ')).toContain(`Die Angebotsfrist von ${kt} KT endet am 28.09.2026 und damit nicht später als die Mindestfrist von 15 KT (28.09.2026).`);
+    }
+    const freihaendig = hinweise(mit({ vergabeordnung: 'vob_a_1', verfahrensart: 'verhandlung_ohne_tnw' }, { ortsbegehung: true }));
+    expect(freihaendig).toContain('ist im Einzelfall zu bemessen.');
+    expect(freihaendig).not.toContain('§ 10 Abs. 1 Satz 2 VOB/A');
+    expect(hinweise(mit({ vergabeordnung: 'vob_a_1' }, { ortsbegehung: true }))).toContain('ist im Einzelfall zu bemessen (§ 10 Abs. 1 Satz 2 VOB/A).');
+    expect(meilenstein(mit({ vergabeordnung: 'vob_a_eu' }, { dringlichkeit: true, ortsbegehung: true }), 'angebotsabgabe').warnungen).toEqual([]);
+    expect(meilenstein(mit({ vergabeordnung: 'vob_a_eu' }, { ortsbegehung: true }), 'angebotsabgabe').warnungen).toEqual([]);
+    expect(meilenstein(mit({ fristen: { angebotsfristKT: 30 } }, { ortsbegehung: true }), 'angebotsabgabe').warnungen).toEqual([]);
+  });
+
+  it('VSVgV trennt elektronische Bekanntmachung (Teilnahmefrist) und elektronisch verfügbare Unterlagen (Angebotsfrist)', () => {
+    const fristen = (elektronischeAbgabe: boolean, elektronischeBekanntmachung: boolean | undefined, dringlichkeit = false) => {
+      const d = defaultFristen('vsvgv', 'nicht_offen_mit_tnw', {
+        ...optionen,
+        elektronischeAbgabe,
+        dringlichkeit,
+        ...(elektronischeBekanntmachung === undefined ? {} : { elektronischeBekanntmachung }),
+      });
+      return [d.teilnahmefristKT, d.angebotsfristKT];
+    };
+    expect(fristen(true, true)).toEqual([30, 35]);
+    expect(fristen(false, true)).toEqual([30, 40]);
+    expect(fristen(true, false)).toEqual([37, 35]);
+    expect(fristen(false, false)).toEqual([37, 40]);
+    expect(fristen(true, undefined)).toEqual([30, 35]);
+    expect(fristen(false, undefined)).toEqual([37, 40]);
+    expect(fristen(true, true, true)).toEqual([10, 10]);
+    expect(fristen(true, false, true)).toEqual([15, 10]);
+    expect(fristen(false, true, true)).toEqual([10, 10]);
+
+    const nurBekanntmachung = mit(
+      { vergabeordnung: 'vsvgv', verfahrensart: 'nicht_offen_mit_tnw' },
+      { elektronischeAbgabe: false, elektronischeBekanntmachung: true }
+    );
+    expect(meilenstein(nurBekanntmachung, 'teilnahmefrist_ende').rechtsgrundlage).toBe('§ 20 Abs. 2 Satz 1 i. V. m. Abs. 4 Satz 1 VSVgV');
+    expect(meilenstein(nurBekanntmachung, 'angebotsabgabe').rechtsgrundlage).toBe('§ 20 Abs. 3 Satz 1 VSVgV');
+    const nurUnterlagen = mit(
+      { vergabeordnung: 'vsvgv', verfahrensart: 'nicht_offen_mit_tnw' },
+      { elektronischeAbgabe: true, elektronischeBekanntmachung: false }
+    );
+    expect(meilenstein(nurUnterlagen, 'teilnahmefrist_ende').rechtsgrundlage).toBe('§ 20 Abs. 2 Satz 1 VSVgV');
+    expect(meilenstein(nurUnterlagen, 'teilnahmefrist_ende').datum).toBe('2026-10-08');
+    expect(meilenstein(nurUnterlagen, 'angebotsabgabe').rechtsgrundlage).toBe('§ 20 Abs. 3 Satz 1 i. V. m. Abs. 4 Satz 2 VSVgV');
+    const zuKurz = mit(
+      { vergabeordnung: 'vsvgv', verfahrensart: 'nicht_offen_mit_tnw', fristen: { teilnahmefristKT: 30 } },
+      { elektronischeAbgabe: true, elektronischeBekanntmachung: false }
+    );
+    expect(meilenstein(zuKurz, 'teilnahmefrist_ende').warnungen.join(' '))
+      .toContain('Teilnahmefrist von 30 KT unterschreitet die gesetzliche Mindestfrist von 37 KT (§ 20 Abs. 2 Satz 1 VSVgV).');
+    expect(VERGABEORDNUNGEN.vsvgv.bekanntmachungElektronisch?.label).toBe('Elektronische Bekanntmachung');
+    expect(VERGABEORDNUNGEN.vsvgv.bekanntmachungElektronisch?.hinweis).toContain('Elektronisch erstellt und übermittelt');
+    expect(VERGABEORDNUNGEN.vsvgv.elektronischLabel).toBe('Vergabeunterlagen elektronisch verfügbar');
+    expect(VERGABEORDNUNGEN.vsvgv.elektronischHinweis).toBe(
+      'Reguläres nicht offenes Verfahren: Angebotsfrist 35 statt 40 KT, wenn Vergabeunterlagen und unterstützende ' +
+        'Unterlagen ab Veröffentlichung frei, direkt und vollständig verfügbar sind und die Bekanntmachung die ' +
+        'Internetadresse nennt'
+    );
+    expect(fristen(true, false, true)).toEqual(fristen(false, false, true));
+    for (const vo of ['vgv', 'vob_a_eu', 'sektvo', 'konzvgv', 'uvgo', 'vob_a_1'] as const) {
+      expect(VERGABEORDNUNGEN[vo].bekanntmachungElektronisch).toBeUndefined();
+    }
+    expect(defaultFristen('vgv', 'nicht_offen_mit_tnw', { ...optionen, elektronischeBekanntmachung: false }).teilnahmefristKT).toBe(30);
+  });
+
+  it('Ausnahme von der Informations- und Wartepflicht nur im Verhandlungsverfahren ohne Teilnahmewettbewerb', () => {
+    for (const vo of ['vgv', 'vob_a_eu', 'sektvo', 'vsvgv'] as const) {
+      expect(VERGABEORDNUNGEN[vo].verfahren.verhandlung_ohne_tnw?.wartepflichtAusnahme).toBe(true);
+      expect(VERGABEORDNUNGEN[vo].verfahren.nicht_offen_mit_tnw?.wartepflichtAusnahme).toBeUndefined();
+    }
+    expect(VERGABEORDNUNGEN.konzvgv.verfahren.verhandlung_ohne_tnw?.wartepflichtAusnahme).toBeUndefined();
+    expect(VERGABEORDNUNGEN.vgv.verfahren.offen?.wartepflichtAusnahme).toBeUndefined();
+
+    const ausnahme = calculateSchedule(mit({ verfahrensart: 'verhandlung_ohne_tnw' }, { wartepflichtAusnahme: true }));
+    expect(datumVon(ausnahme, 'bieterinformation')).toBeUndefined();
+    expect(datumVon(ausnahme, 'wartefrist_ende')).toBeUndefined();
+    const zuschlag = ausnahme.meilensteine.find((m) => m.id === 'zuschlag')!;
+    expect(zuschlag.datum).toBe(datumVon(ausnahme, 'interner_zuschlag'));
+    expect(zuschlag.datum).toBe('2026-10-22');
+    expect(zuschlag.fristTyp).toBe('intern');
+    expect(zuschlag.rechtsgrundlage).toBeUndefined();
+    expect(zuschlag.rechenweg).toContain('gewählte Ausnahme: Die Informations- und Wartepflicht entfällt nach § 134 Abs. 3 Satz 1 GWB.');
+    const text = ausnahme.warnungen.join(' ');
+    expect(text).toContain('Der Plan enthält keine Bieterinformation und keine Wartefrist.');
+    expect(text).toContain('wegen besonderer Dringlichkeit gerechtfertigt ist (Nr. 1)');
+    expect(text).toContain('Rahmenvereinbarung oder eines dynamischen Beschaffungssystems vergeben werden soll (Nr. 2)');
+    expect(text).toContain('Ob die Voraussetzungen vorliegen, prüft die Vergabestelle.');
+    const regel = calculateSchedule(mit({ verfahrensart: 'verhandlung_ohne_tnw' }, { dringlichkeit: true }));
+    expect(datumVon(regel, 'wartefrist_ende')).toBeDefined();
+    const offen = calculateSchedule(mit({}, { wartepflichtAusnahme: true }));
+    expect(datumVon(offen, 'wartefrist_ende')).toBe('2026-11-06');
+    expect(datumVon(offen, 'zuschlag')).toBe('2026-11-09');
+    expect(offen.warnungen.join(' ')).toContain('ist im Rechner für diese Verfahrensart nicht vorgesehen — die Wartefrist bleibt eingeplant.');
+    const uvgo = calculateSchedule(mit({ vergabeordnung: 'uvgo' }, { wartepflichtAusnahme: true }));
+    expect(uvgo.warnungen.join(' ')).not.toContain('§ 134 Abs. 3');
+    const null0 = { bewertungAT: 0, aufklaerungEntscheidungAT: 0, internerZuschlagAT: 0, teststellungAuswertungAT: 0 };
+    for (const vo of ['vgv', 'vob_a_eu', 'sektvo', 'vsvgv'] as const) {
+      const sofort = calculateSchedule({
+        ...mit({ vergabeordnung: vo, verfahrensart: 'verhandlung_ohne_tnw', fristen: { angebotsfristKT: 14 } }, { wartepflichtAusnahme: true }),
+        interneFristen: null0,
+      });
+      expect(datumVon(sofort, 'angebotsabgabe')).toBe('2026-09-15');
+      expect(datumVon(sofort, 'interner_zuschlag')).toBe('2026-09-15');
+      expect(datumVon(sofort, 'zuschlag')).toBe('2026-09-16');
+      expect(sofort.meilensteine.find((m) => m.id === 'zuschlag')!.rechenweg).toContain(
+        'Die Angebotsfrist endet erst um 24:00 Uhr des 15.09.2026 → frühestens am folgenden Arbeitstag 16.09.2026'
+      );
+    }
+    const freitag = calculateSchedule({
+      ...mit({ verfahrensart: 'verhandlung_ohne_tnw', bekanntmachung: '2026-09-04', fristen: { angebotsfristKT: 14 } }, { wartepflichtAusnahme: true }),
+      interneFristen: null0,
+    });
+    expect(datumVon(freitag, 'angebotsabgabe')).toBe('2026-09-18');
+    expect(datumVon(freitag, 'zuschlag')).toBe('2026-09-21');
+    const mitUhrzeit = calculateSchedule({
+      ...mit({ verfahrensart: 'verhandlung_ohne_tnw', fristen: { angebotsfristKT: 14 } }, { wartepflichtAusnahme: true, abgabeUhrzeit: '10:00' }),
+      interneFristen: null0,
+    });
+    expect(datumVon(mitUhrzeit, 'angebotsabgabe')).toBe('2026-09-16');
+    expect(datumVon(mitUhrzeit, 'zuschlag')).toBe('2026-09-16');
+    expect(mitUhrzeit.meilensteine.find((m) => m.id === 'zuschlag')!.rechenweg).toContain('Am Tag der internen Zuschlagsentscheidung möglich');
+    const ungueltig = mit({ verfahrensart: 'verhandlung_ohne_tnw', fristen: { wartefristKT: -1 } }, { wartepflichtAusnahme: true });
+    ungueltig.interneFristen.infoVersandAT = -1;
+    const mitAusnahmeUngueltig = calculateSchedule(ungueltig);
+    expect(mitAusnahmeUngueltig.warnungen.join(' ')).not.toContain('Ungültiger Wert');
+    expect(datumVon(mitAusnahmeUngueltig, 'zuschlag')).toBe('2026-10-22');
+    const ohneAusnahmeUngueltig = basisInput({ verfahrensart: 'verhandlung_ohne_tnw', fristen: { wartefristKT: -1 } });
+    ohneAusnahmeUngueltig.interneFristen.infoVersandAT = -1;
+    const meldungen = calculateSchedule(ohneAusnahmeUngueltig).warnungen.join(' ');
+    expect(meldungen).toContain('Ungültiger Wert für Wartefrist');
+    expect(meldungen).toContain('Ungültiger Wert für Versand der Bieterinformation');
+    const uvgoUngueltig = basisInput({ vergabeordnung: 'uvgo' });
+    uvgoUngueltig.interneFristen.infoVersandAT = -1;
+    expect(calculateSchedule(uvgoUngueltig).warnungen.join(' ')).not.toContain('Ungültiger Wert');
+    const bindefrist = { bindefrist: { tage: 24 } };
+    const mitAusnahme = calculateSchedule(mit(
+      { verfahrensart: 'verhandlung_ohne_tnw', fristen: bindefrist },
+      { wartepflichtAusnahme: true }
+    ));
+    expect(datumVon(mitAusnahme, 'angebotsabgabe')).toBe('2026-09-28');
+    expect(mitAusnahme.bindefrist?.termin).toBe('2026-10-22');
+    expect(mitAusnahme.warnungen.join(' ')).not.toContain('liegt nach dem Ende der Bindefrist');
+    const ohneAusnahme = calculateSchedule(basisInput({ verfahrensart: 'verhandlung_ohne_tnw', fristen: bindefrist }));
+    expect(ohneAusnahme.warnungen.join(' ')).toContain('liegt nach dem Ende der Bindefrist (22.10.2026)');
+  });
+
+  it('Bindefrist-Vorschlag 30 KT im 1. Abschnitt der VOB/A, sonst 60 KT', () => {
+    expect(bindefristVorschlagKT('vob_a_1')).toBe(30);
+    for (const vo of ['vgv', 'vob_a_eu', 'sektvo', 'vsvgv', 'konzvgv', 'uvgo'] as const) {
+      expect(bindefristVorschlagKT(vo)).toBe(60);
+    }
+    expect(defaultFristen('vob_a_1', 'offen', optionen).bindefristVorschlagKT).toBe(30);
+    expect(defaultFristen('vgv', 'offen', optionen).bindefristVorschlagKT).toBe(60);
+    expect(defaultFristen('vsvgv', 'offen', optionen).bindefristVorschlagKT).toBe(60);
+    expect(datumVon(calculateSchedule(basisInput({ vergabeordnung: 'vob_a_1' })), 'bindefrist_ende')).toBeUndefined();
   });
 });

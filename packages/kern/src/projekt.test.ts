@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ProjektDatei } from './api.js';
-import { parseProjektDatei } from './projekt.js';
+import { erstelleProjektDatei, FORMULAR_FELDER, istDateiZahl, parseProjektDatei } from './projekt.js';
 
 function gueltigeDatei(): ProjektDatei {
   return {
@@ -157,6 +157,81 @@ describe('parseProjektDatei', () => {
     expect(parseProjektDatei(alsJson((d) => { d.input.optionen.abgabeUhrzeit = '10:60'; })).ok).toBe(false);
     expect(parseProjektDatei(alsJson((d) => { d.input.optionen.abgabeUhrzeit = '9:00'; })).ok).toBe(false); // ohne führende Null
     expect(parseProjektDatei(alsJson((d) => { d.input.optionen.abgabeUhrzeit = 1000; })).ok).toBe(false);
+  });
+
+  it('Optionen aus Kern 1.10.0: optionale Schalter; Dateien ohne sie bleiben gültig', () => {
+    const felder = ['elektronischeBekanntmachung', 'besondereZugangsbedingungen', 'dringlichkeitTeilnahme', 'wartepflichtAusnahme'];
+    expect(parseProjektDatei(alsJson()).ok).toBe(true);
+    for (const feld of felder) {
+      expect(parseProjektDatei(alsJson((d) => { d.input.optionen[feld] = true; })).ok).toBe(true);
+      expect(parseProjektDatei(alsJson((d) => { d.input.optionen[feld] = false; })).ok).toBe(true);
+      const falsch = parseProjektDatei(alsJson((d) => { d.input.optionen[feld] = 'ja'; }));
+      expect(falsch.ok).toBe(false);
+      if (!falsch.ok) expect(falsch.fehler.join(' ')).toContain(`input.optionen.${feld}`);
+      expect(parseProjektDatei(alsJson((d) => { d.input.optionen[feld] = null; })).ok).toBe(false);
+    }
+    const alle = parseProjektDatei(alsJson((d) => {
+      d.input.vergabeordnung = 'vsvgv';
+      d.input.verfahrensart = 'nicht_offen_mit_tnw';
+      for (const feld of felder) d.input.optionen[feld] = true;
+    }));
+    expect(alle.ok).toBe(true);
+    if (alle.ok) {
+      expect(alle.datei.input.optionen.elektronischeBekanntmachung).toBe(true);
+      expect(alle.datei.input.optionen.wartepflichtAusnahme).toBe(true);
+    }
+  });
+
+  it('Formularangaben aus Kern 1.10.0: eigene Eingaben überstehen Speichern und Laden; Dateien ohne sie bleiben gültig', () => {
+    expect(FORMULAR_FELDER).toEqual(['teilnahmefristKT', 'angebotsfristKT', 'wartefristKT', 'bindefristTage']);
+    const ohne = erstelleProjektDatei(gueltigeDatei().input, '2026-11-28T10:00:00.000Z');
+    expect('formular' in ohne).toBe(false);
+    expect(parseProjektDatei(JSON.stringify(ohne)).ok).toBe(true);
+    const mit = erstelleProjektDatei(gueltigeDatei().input, '2026-11-28T10:00:00.000Z', { eigeneEingaben: ['bindefristTage', 'angebotsfristKT'] });
+    const gelesen = parseProjektDatei(JSON.stringify(mit));
+    expect(gelesen.ok).toBe(true);
+    if (gelesen.ok) expect(gelesen.datei.formular?.eigeneEingaben).toEqual(['bindefristTage', 'angebotsfristKT']);
+    expect(parseProjektDatei(alsJson((d) => { d.formular = {}; })).ok).toBe(true);
+    expect(parseProjektDatei(alsJson((d) => { d.formular = { eigeneEingaben: [] }; })).ok).toBe(true);
+    for (const formular of ['ja', [], { eigeneEingaben: 'bindefristTage' }, { eigeneEingaben: ['kunde'] }, { eigeneEingaben: [1] }, { eigeneEingaben: ['bindefristTage', 'bindefristTage'] }]) {
+      const falsch = parseProjektDatei(alsJson((d) => { d.formular = formular; }));
+      expect(falsch.ok).toBe(false);
+      if (!falsch.ok) expect(falsch.fehler.join(' ')).toContain('formular');
+    }
+  });
+
+  it('Formularangaben: Art der Bindefrist-Festlegung', () => {
+    for (const bindefristArt of ['tage', 'termin']) {
+      const datei = erstelleProjektDatei(gueltigeDatei().input, '2026-11-28T10:00:00.000Z', {
+        eigeneEingaben: [],
+        bindefristArt: bindefristArt as 'tage' | 'termin',
+      });
+      const gelesen = parseProjektDatei(JSON.stringify(datei));
+      expect(gelesen.ok).toBe(true);
+      if (gelesen.ok) expect(gelesen.datei.formular).toEqual({ eigeneEingaben: [], bindefristArt });
+    }
+    expect(parseProjektDatei(alsJson((d) => { d.formular = { bindefristArt: 'termin' }; })).ok).toBe(true);
+    for (const bindefristArt of ['dauer', '', 1, null, ['tage'], true]) {
+      const falsch = parseProjektDatei(alsJson((d) => { d.formular = { bindefristArt }; }));
+      expect(falsch.ok, String(bindefristArt)).toBe(false);
+      if (!falsch.ok) expect(falsch.fehler.join(' ')).toContain('formular.bindefristArt');
+    }
+    const beide = parseProjektDatei(alsJson((d) => { d.formular = { eigeneEingaben: ['kunde'], bindefristArt: 'x' }; }));
+    expect(beide.ok).toBe(false);
+    if (!beide.ok) expect(beide.fehler).toHaveLength(2);
+  });
+
+  it('istDateiZahl: dieselbe Grenze wie die Zahlenfelder der Projektdatei (0 bis 3650, ganzzahlig)', () => {
+    for (const wert of [0, 1, 365, 366, 501, 3650]) {
+      expect(istDateiZahl(wert), String(wert)).toBe(true);
+      expect(parseProjektDatei(alsJson((d) => { d.input.fristen = { wartefristKT: wert }; })).ok, String(wert)).toBe(true);
+    }
+    for (const wert of [-1, 3651, 1.5, Number.NaN, Number.POSITIVE_INFINITY, '10', null, undefined]) {
+      expect(istDateiZahl(wert), String(wert)).toBe(false);
+    }
+    for (const wert of [-1, 3651, 1.5, '10']) {
+      expect(parseProjektDatei(alsJson((d) => { d.input.fristen = { wartefristKT: wert }; })).ok, String(wert)).toBe(false);
+    }
   });
 
   it('lehnt kaputtes JSON und Nicht-Objekte verständlich ab', () => {

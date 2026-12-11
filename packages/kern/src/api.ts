@@ -110,12 +110,20 @@ export interface TerminMitDauer {
 
 /** Verfahrens-Optionen; die Auswirkungen hängen von Vergabeordnung und Verfahrensart ab. */
 export interface Optionen {
-  /** Elektronische Angebotsabgabe zulässig (Fristverkürzung, z. B. § 15 Abs. 4 VgV). */
+  /** Elektronische Angebotsabgabe (§ 15 Abs. 4 VgV), bei der VSVgV elektronischer Unterlagenzugang (§ 20 Abs. 4 Satz 2). */
   elektronischeAbgabe: boolean;
-  /** Ortsbesichtigung/Einsichtnahme erforderlich (§ 20 Abs. 2 VgV: auskömmliche Fristbemessung). */
+  /** Elektronische Bekanntmachung nach § 20 Abs. 4 Satz 1 VSVgV. Ohne Angabe gilt elektronischeAbgabe. */
+  elektronischeBekanntmachung?: boolean;
+  /** Anderer Zugang oder Vertraulichkeitsschutz nach § 41 Abs. 2 und 3 VgV, § 41 Abs. 3 und 4 SektVO oder § 11b EU Abs. 1 und 2 VOB/A. */
+  besondereZugangsbedingungen?: boolean;
+  /** Ortsbesichtigung oder Einsichtnahme bei der Fristbemessung berücksichtigen (§ 20 Abs. 2 VgV). */
   ortsbegehung: boolean;
-  /** Hinreichend begründete Dringlichkeit (verkürzte Mindestfristen). */
+  /** Begründete Dringlichkeit der Angebotsfrist (§ 16 Abs. 7, § 17 Abs. 8 VgV), im beschleunigten Verfahren nach § 20 Abs. 2 VSVgV für das ganze Verfahren. */
   dringlichkeit: boolean;
+  /** Gesonderte Dringlichkeit der Teilnahmefrist (§ 16 Abs. 3, § 17 Abs. 3 VgV, § 10b EU Abs. 5 VOB/A). Ohne Angabe gilt dringlichkeit. */
+  dringlichkeitTeilnahme?: boolean;
+  /** Ausnahme nach § 134 Abs. 3 Satz 1 GWB. Wählbar bei Verhandlungsverfahren ohne Teilnahmewettbewerb mit Wartepflicht. */
+  wartepflichtAusnahme?: boolean;
   /** Versandart der Bieterinformation nach § 134 GWB — bestimmt die Wartefrist (elektronisch/Fax: 10 KT, postalisch: 15 KT). */
   versandBieterinformation: 'elektronisch' | 'postalisch';
   /**
@@ -274,7 +282,8 @@ export interface ScheduleInput {
   vergabeordnung?: Vergabeordnung;
   verfahrensart: Verfahrensart;
   bundesland: Bundesland;
-  /** Starttermin = Tag der Absendung der (Auftrags-)Bekanntmachung bzw. der Aufforderung (ohne TNW). */
+  /** Absendung der Bekanntmachung oder Aufforderung, ggf. angegebener späterer Veröffentlichungstag
+   * nach § 12 EU Abs. 3 Nr. 4 Satz 4 VOB/A oder § 20 Abs. 2 Satz 3 VSVgV. */
   bekanntmachung: ISODate;
   /**
    * Nur zweistufige Verfahren: optionaler FESTER Termin für den Versand der
@@ -396,16 +405,24 @@ export interface ScheduleResult {
 // ---------------------------------------------------------------------------
 
 export { calculateSchedule } from './schedule.js';
+export type { DringlichkeitsArt } from './fristen.js';
 export {
+  bindefristVorschlagKT,
   defaultFristen,
+  dringlichkeitGetrennt,
+  dringlichkeitsArt,
+  dringlichkeitsArtAngebot,
   RECHENKERN_VERSION,
   RECHTSSTAND,
   RECHTSSTAND_DATUM,
   REGELVERSION,
+  startterminLabel,
+  startterminZusatz,
   VERFAHREN,
   VERGABEORDNUNGEN,
   verfahrenFuer,
   verfahrensProfil,
+  zugangsVerlaengerung,
 } from './fristen.js';
 
 // ---------------------------------------------------------------------------
@@ -419,7 +436,7 @@ export interface Feiertag {
   landesweit: boolean;
 }
 
-export { feiertage, istArbeitstag } from './kalender.js';
+export { feiertage, istArbeitstag, istGueltigesISODate } from './kalender.js';
 
 // ---------------------------------------------------------------------------
 // Projektdatei (Speichern, JSON-Export/Import) — versioniert
@@ -436,6 +453,23 @@ export interface ProjektDatei {
   /** Rechtsstand als Datum; fehlt in Dateien aus der Zeit vor diesem Feld. */
   rechtsstandDatum?: ISODate;
   input: ScheduleInput;
+  /** Vorschlagsfelder mit eigener Eingabe und gewählte Art der Bindefrist. Beide Angaben dürfen in älteren Dateien fehlen. */
+  formular?: { eigeneEingaben?: FormularFeld[]; bindefristArt?: BindefristArt };
 }
 
-export { erstelleProjektDatei, parseProjektDatei } from './projekt.js';
+export type FormularFeld = 'teilnahmefristKT' | 'angebotsfristKT' | 'wartefristKT' | 'bindefristTage';
+
+export type BindefristArt = 'tage' | 'termin';
+
+export { BINDEFRIST_ARTEN, erstelleProjektDatei, FORMULAR_FELDER, istDateiZahl, parseProjektDatei } from './projekt.js';
+
+export {
+  bindefristArtAus,
+  formularAngaben,
+  geltendeVorschlagsfelder,
+  ladeVorschlagsfelder,
+  vorschlagswerte,
+  wartefristGeplant,
+  type PlanAngaben,
+  type VorschlagsfeldStand,
+} from './formular.js';

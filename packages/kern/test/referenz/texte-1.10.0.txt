@@ -1,0 +1,380 @@
+# Regelversion 1.10.0, Rechtsstand 2026-12-10
+# Alle Texte, die der Rechenkern im Raster ausgibt, je Art sortiert.
+# Platzhalter: TT.MM.JJJJ für ein Datum, n für die gezählten Tage einer Eingabe.
+
+## Hinweis
+Alle Fristvorschläge sind Praxiswerte: Die UVgO kennt keine numerischen Mindestfristen, verlangt aber angemessene Fristen (§ 13 Abs. 1 UVgO). Stellt der Auftraggeber vor Ablauf der Angebotsfrist zusätzliche wesentliche Informationen bereit oder ändert er die Vergabeunterlagen wesentlich, sind die Fristen, soweit erforderlich, angemessen zu verlängern (§ 13 Abs. 4 UVgO).
+Ausnahme von der Informations- und Wartepflicht gewählt: Der Plan enthält keine Bieterinformation und keine Wartefrist. § 134 Abs. 3 Satz 1 GWB lässt die Pflicht entfallen, wenn das Verhandlungsverfahren ohne Teilnahmewettbewerb wegen besonderer Dringlichkeit gerechtfertigt ist (Nr. 1) oder eine Leistung bei der Nutzung einer Rahmenvereinbarung oder eines dynamischen Beschaffungssystems vergeben werden soll (Nr. 2). Ob die Voraussetzungen vorliegen, prüft die Vergabestelle.
+Beschleunigtes Verfahren: Die verkürzten Fristen setzen eine hinreichend begründete Dringlichkeit voraus — Begründung im Vergabevermerk dokumentieren.
+Beschleunigtes Verfahren: Die verkürzten Fristen setzen eine hinreichend begründete Dringlichkeit voraus — Begründung im Vergabevermerk dokumentieren. Die Voraussetzung ist für Teilnahme- und Angebotsfrist je gesondert zu prüfen.
+Beschränkte Ausschreibung ohne Teilnahmewettbewerb: Im Regelfall richtet sich die Zulässigkeit nach § 8 Abs. 3 UVgO; für verteidigungs- oder sicherheitsspezifische Aufträge gilt die Sonderregel des § 51 Abs. 1 UVgO. Zulässigkeitsgrund dokumentieren. Grundsätzlich sind mindestens drei Unternehmen zur Angebotsabgabe aufzufordern (§ 11 Abs. 1 UVgO).
+Beschränkte Ausschreibung ohne Teilnahmewettbewerb: zulässig bis zur Wertgrenze für den Auftragswert der Bauleistung ohne Umsatzsteuer (§ 3a Abs. 2 Satz 1 Nr. 1 VOB/A) oder in den Fällen des § 3a Abs. 2 Satz 1 Nr. 2 und 3 VOB/A (Stand TT.MM.JJJJ); Zulässigkeitsgrund dokumentieren.
+Besondere Zugangsbedingungen für die Vergabeunterlagen: Bei hinreichend begründeter Dringlichkeit (§ 15 Abs. 3 VgV) verlängert sich die Angebotsfrist nicht (§ 41 Abs. 2 und 3 VgV).
+Besondere Zugangsbedingungen für die Vergabeunterlagen: Fristvorschlag und Mindestfrist enthalten die Verlängerung um 5 KT (§ 41 Abs. 2 und 3 VgV). Die Verlängerung wegen Maßnahmen zum Schutz der Vertraulichkeit entfällt, wenn die Maßnahme ausschließlich in der Abgabe einer Verschwiegenheitserklärung besteht (§ 41 Abs. 3 Satz 2 VgV); die Verlängerung wegen der Übermittlung auf einem anderen Weg (§ 41 Abs. 2 VgV) bleibt davon unberührt. Ob ein Fall des § 41 Abs. 2 oder 3 VgV vorliegt, prüft die Vergabestelle.
+Bindefrist: Sie beginnt mit dem Ablauf der Angebotsfrist und soll 30 Kalendertage nur in begründeten Fällen überschreiten (§ 10 Abs. 4 und 5 VOB/A).
+Der geplante Zuschlag (TT.MM.JJJJ) liegt nach dem Ende der Bindefrist (TT.MM.JJJJ). Fristen und weiteres Vorgehen prüfen.
+Die Ausnahme von der Informations- und Wartepflicht (§ 134 Abs. 3 Satz 1 GWB) ist im Rechner für diese Verfahrensart nicht vorgesehen — die Wartefrist bleibt eingeplant.
+Die Bindefrist (TT.MM.JJJJ) endet vor der letzten Angebotsabgabe (TT.MM.JJJJ) — Endtermin prüfen.
+Die KonzVgV sieht für diese Verfahrensart keine gesonderten Dringlichkeitsfristen vor — die Fristwerte bleiben unverändert.
+Die SektVO sieht für diese Verfahrensart keine gesonderten Dringlichkeitsfristen vor — die Fristwerte bleiben unverändert.
+Die UVgO sieht für diese Verfahrensart keine gesonderten Dringlichkeitsfristen vor — die Fristwerte bleiben unverändert.
+Die VOB/A sieht für diese Verfahrensart keine gesonderten Dringlichkeitsfristen vor — die Fristwerte bleiben unverändert.
+Die VSVgV sieht für diese Verfahrensart keine gesonderten Dringlichkeitsfristen vor — die Fristwerte bleiben unverändert.
+Die Verfahrensart „beschraenkt_ohne_tnw" ist in der KonzVgV nicht vorgesehen.
+Die Verfahrensart „beschraenkt_ohne_tnw" ist in der SektVO nicht vorgesehen.
+Die Verfahrensart „beschraenkt_ohne_tnw" ist in der VOB/A-EU nicht vorgesehen.
+Die Verfahrensart „beschraenkt_ohne_tnw" ist in der VSVgV nicht vorgesehen.
+Die Verfahrensart „beschraenkt_ohne_tnw" ist in der VgV nicht vorgesehen.
+Die Verfahrensart „nicht_offen_mit_tnw" ist in der KonzVgV nicht vorgesehen.
+Die Verfahrensart „offen" ist in der VSVgV nicht vorgesehen.
+Die Verfahrensart „verhandlung_mit_tnw" ist in der VOB/A nicht vorgesehen.
+Dringlichkeit bei der Angebotsfrist: Die verkürzte Mindestfrist (§ 16 Abs. 7 VgV) setzt eine hinreichend begründete Dringlichkeit voraus — Begründung im Vergabevermerk dokumentieren. Für die Teilnahmefrist gilt die reguläre Mindestfrist.
+Dringlichkeit bei der Teilnahmefrist: Die verkürzte Mindestfrist (§ 16 Abs. 3 VgV) setzt eine hinreichend begründete Dringlichkeit voraus — Begründung im Vergabevermerk dokumentieren. Für die Angebotsfrist gilt die reguläre Mindestfrist.
+Dringlichkeit: Der Rechner setzt den Fristvorschlag auf 10 KT. Das ist ein Praxisvorschlag, keine gesetzliche Dringlichkeitsfrist; die Frist muss angemessen bleiben.
+Dringlichkeit: Der Rechner setzt den Fristvorschlag auf 10 KT. Die Untergrenze von 10 KT (§ 10 Abs. 1 Satz 1 VOB/A) bleibt unverändert; der tatsächliche Zeitbedarf für die Angebotsbearbeitung ist zu berücksichtigen.
+Dringlichkeit: Der Rechner setzt den Fristvorschlag auf 10 KT. Die Untergrenze von 10 KT (§ 10c EU Abs. 2 VOB/A) bleibt unverändert; der tatsächliche Zeitbedarf für die Angebotsbearbeitung ist zu berücksichtigen.
+Ein fester Termin für die Aufforderung zur Angebotsabgabe ist nur bei Verfahren mit vorgeschaltetem Teilnahmewettbewerb möglich — er wird ignoriert.
+Freihändige Vergabe: zulässig bis zur Wertgrenze für den Auftragswert ohne Umsatzsteuer (§ 3a Abs. 3 Satz 2 VOB/A) oder unter den Voraussetzungen des § 3a Abs. 3 Satz 1 VOB/A (Stand TT.MM.JJJJ); Zulässigkeitsgrund dokumentieren. Verhandlungen sind zulässig. Der Rechner legt für die Freihändige Vergabe keine feste Mindest-Angebotsfrist zugrunde; § 10 Abs. 6 VOB/A erklärt die Bindefristregeln der Absätze 4 und 5 für entsprechend anwendbar.
+Für das nicht offene Verfahren nach § 15 SektVO ist in diesem Profil keine Verhandlungsrunde voreingestellt.
+Für das offene Verfahren nach § 14 SektVO ist in diesem Profil keine Verhandlungsrunde voreingestellt.
+KonzVgV: Das Vergabeverfahren ist frei gestaltbar (§ 12 Abs. 1 KonzVgV, ein- oder mehrstufig); Verhandlungen sind zulässig (§ 12 Abs. 2 KonzVgV) — Konzessionsgegenstand, Mindestanforderungen und Zuschlagskriterien dürfen dabei nicht geändert werden. Die Wartefrist gilt über § 154 Nr. 4 i. V. m. § 134 GWB.
+Ortsbesichtigung: Der Fristvorschlag enthält 5 zusätzliche Kalendertage als Praxiswert, auch bei Dringlichkeit. Welche Zeit die Besichtigung oder Einsichtnahme erfordert, ist im Einzelfall zu bemessen (§ 20 Abs. 2 VgV).
+Ortsbesichtigung: Der Fristvorschlag enthält 5 zusätzliche Kalendertage als Praxiswert. Welche Zeit die Besichtigung oder Einsichtnahme erfordert, ist im Einzelfall zu bemessen (§ 10 Abs. 1 Satz 2 VOB/A).
+Ortsbesichtigung: Der Fristvorschlag enthält 5 zusätzliche Kalendertage als Praxiswert. Welche Zeit die Besichtigung oder Einsichtnahme erfordert, ist im Einzelfall zu bemessen (§ 10 EU Abs. 2 VOB/A).
+Ortsbesichtigung: Der Fristvorschlag enthält 5 zusätzliche Kalendertage als Praxiswert. Welche Zeit die Besichtigung oder Einsichtnahme erfordert, ist im Einzelfall zu bemessen (§ 13 Abs. 3 UVgO).
+Ortsbesichtigung: Der Fristvorschlag enthält 5 zusätzliche Kalendertage als Praxiswert. Welche Zeit die Besichtigung oder Einsichtnahme erfordert, ist im Einzelfall zu bemessen (§ 16 Abs. 2 SektVO).
+Ortsbesichtigung: Der Fristvorschlag enthält 5 zusätzliche Kalendertage als Praxiswert. Welche Zeit die Besichtigung oder Einsichtnahme erfordert, ist im Einzelfall zu bemessen (§ 20 Abs. 2 VgV).
+Ortsbesichtigung: Der Fristvorschlag enthält 5 zusätzliche Kalendertage als Praxiswert. Welche Zeit die Besichtigung oder Einsichtnahme erfordert, ist im Einzelfall zu bemessen (§ 20 Abs. 6 VSVgV).
+Ortsbesichtigung: Der Fristvorschlag enthält 5 zusätzliche Kalendertage als Praxiswert. Welche Zeit die Besichtigung oder Einsichtnahme erfordert, ist im Einzelfall zu bemessen (§ 27 Abs. 2 KonzVgV).
+Ortsbesichtigung: Der Fristvorschlag enthält 5 zusätzliche Kalendertage als Praxiswert. Welche Zeit die Besichtigung oder Einsichtnahme erfordert, ist im Einzelfall zu bemessen.
+UVgO (unterhalb der EU-Schwellenwerte): keine Informations- und Wartepflicht nach § 134 GWB — die Unterrichtung der Bewerber und Bieter erfolgt nach § 46 UVgO nach der Zuschlagserteilung. Einzelne Landesvergabegesetze kennen eigene Vorabinformations-/Wartepflichten (z. B. Sachsen-Anhalt, Thüringen) — landesrechtlich prüfen.
+Ungültige Abgabe-Uhrzeit („25:00") — erwartet wird HH:MM (z. B. 10:00); die Abgabetermine bleiben unverschoben (Fristablauf 24:00 Uhr).
+Ungültiger Termin für die Aufforderung zur Angebotsabgabe („kein-datum") — berechnet wird das Ende der Teilnahmeantrags-Bewertung.
+Ungültiger Wert für Angebotsfrist („-3") — verwendet wird n.
+Ungültiger Wert für Wartefrist („1.5") — verwendet wird n.
+VOB/A 1. Abschnitt (unterhalb der EU-Schwellenwerte): keine Informations- und Wartepflicht nach § 134 GWB. Ausgeschlossene Bieter und Bieter, deren Angebote nicht in die engere Wahl kommen, sollen unverzüglich unterrichtet werden; die übrigen Bieter sind zu unterrichten, sobald der Zuschlag erteilt ist (§ 19 Abs. 1 VOB/A). Nicht berücksichtigten Bewerbern und Bietern sind die Gründe innerhalb von 15 Kalendertagen nach Eingang ihres in Textform gestellten Antrags in Textform mitzuteilen, Bietern auch die Merkmale und Vorteile des erfolgreichen Angebots sowie der Name des erfolgreichen Bieters (§ 19 Abs. 2 VOB/A). Einzelne Landesvergabegesetze kennen eigene Vorabinformations-/Wartepflichten (z. B. MV, SN, ST, TH) — landesrechtlich prüfen.
+VOB/A-EU: Abgebildet ist der 2. Abschnitt der VOB/A (EU-weite Vergabe von Bauleistungen ab Erreichen des Schwellenwerts), Ausgabe 2026 (BAnz AT TT.MM.JJJJ B6), anzuwenden über § 2 Satz 2 VgV.
+VSVgV: kein offenes Verfahren — frei wählbar sind das nicht offene Verfahren und das Verhandlungsverfahren mit Teilnahmewettbewerb (§ 11 Abs. 1 VSVgV). Für verteidigungs- oder sicherheitsspezifische Bauaufträge gilt im Wesentlichen der 3. Abschnitt der VOB/A (VOB/A-VS, § 2 Abs. 2 VSVgV), den der Rechner nicht abbildet.
+Vergabe ohne Konzessionsbekanntmachung: nur in den Ausnahmefällen des § 20 KonzVgV zulässig (z. B. nur ein Unternehmen kommt in Betracht, ausschließliche Rechte); Zulässigkeitsgrund dokumentieren. Es gibt keine gesetzliche Mindest-Angebotsfrist — die Frist muss angemessen sein (§ 27 Abs. 1 KonzVgV).
+Verhandlungen im nicht offenen Verfahren sind unzulässig (§ 11 Abs. 2 VSVgV).
+Verhandlungen sind auch im einstufigen Verfahren zulässig (§ 12 Abs. 2 KonzVgV) — für geplante Verhandlungsrunden mit erneuter Angebotsabgabe im Rechner das mehrstufige Verfahren wählen.
+Verhandlungen sind auch im nicht offenen Verfahren grundsätzlich unstatthaft (§ 15 EU Abs. 3 VOB/A). Bei Nebenangeboten oder Angeboten aufgrund eines Leistungsprogramms kommt eine Ausnahme für unumgängliche technische Änderungen geringen Umfangs und die daraus folgenden Preisänderungen in Betracht. Im Übrigen ist nur die Aufklärung zulässig (§ 15 EU Abs. 1 VOB/A).
+Verhandlungen sind auch im nicht offenen Verfahren unzulässig (§ 16 Abs. 9 i. V. m. § 15 Abs. 5 Satz 2 VgV) — zulässig ist nur die Aufklärung.
+Verhandlungen sind bei Beschränkter Ausschreibung grundsätzlich unstatthaft (§ 15 Abs. 3 VOB/A). Bei Nebenangeboten oder Angeboten aufgrund eines Leistungsprogramms kommt eine Ausnahme für unumgängliche technische Änderungen geringen Umfangs und die daraus folgenden Preisänderungen in Betracht. Im Übrigen ist nur die Aufklärung zulässig (§ 15 Abs. 1 VOB/A).
+Verhandlungen sind bei der Beschränkten Ausschreibung nicht vorgesehen — zulässig ist nur die Aufklärung.
+Verhandlungen sind bei der Öffentlichen Ausschreibung nicht vorgesehen — zulässig ist nur die Aufklärung.
+Verhandlungen sind bei Öffentlicher Ausschreibung grundsätzlich unstatthaft (§ 15 Abs. 3 VOB/A). Bei Nebenangeboten oder Angeboten aufgrund eines Leistungsprogramms kommt eine Ausnahme für unumgängliche technische Änderungen geringen Umfangs und die daraus folgenden Preisänderungen in Betracht. Im Übrigen ist nur die Aufklärung zulässig (§ 15 Abs. 1 VOB/A).
+Verhandlungen sind im offenen Verfahren grundsätzlich unstatthaft (§ 15 EU Abs. 3 VOB/A). Bei Nebenangeboten oder Angeboten aufgrund eines Leistungsprogramms kommt eine Ausnahme für unumgängliche technische Änderungen geringen Umfangs und die daraus folgenden Preisänderungen in Betracht. Im Übrigen ist nur die Aufklärung zulässig (§ 15 EU Abs. 1 VOB/A).
+Verhandlungen sind im offenen Verfahren unzulässig (§ 15 Abs. 5 Satz 2 VgV) — zulässig ist nur die Aufklärung über Angebot oder Eignung (§ 15 Abs. 5 Satz 1 VgV).
+Verhandlungsrunde 1 ist geplant, aber es ist weder eine Frist für die optimierten noch für die finalen Angebote gesetzt — die Runde wird nicht eingeplant (Frist „optimierte Angebote" oder „finale Angebote" ergänzen).
+Verhandlungsverfahren ohne Teilnahmewettbewerb: Die Voraussetzungen ergeben sich aus § 14 Abs. 4 VgV oder aus § 14 Abs. 3 Nr. 5 letzter Halbsatz VgV; die Umstände, die das Verfahren rechtfertigen, gehören in den Vergabevermerk (§ 8 Abs. 2 Nr. 6 und 7 VgV). § 17 Abs. 6 VgV nennt die Mindestfrist von 30 Tagen nur für das Verfahren mit Teilnahmewettbewerb; die Fristvorschläge dieses Profils sind Praxiswerte — die Frist muss angemessen sein (§ 20 Abs. 1 VgV).
+Verhandlungsverfahren ohne Teilnahmewettbewerb: nur in den Fällen des § 13 Abs. 2 SektVO zulässig; Zulässigkeitsgrund dokumentieren. Es gibt keine gesetzliche Mindest-Angebotsfrist — die Frist muss angemessen sein (§ 16 Abs. 1 SektVO).
+Verhandlungsverfahren ohne Teilnahmewettbewerb: nur in den Fällen des § 3a EU Abs. 3 VOB/A zulässig; Zulässigkeitsgrund dokumentieren. Die Angebotsfrist muss ausreichend sein und darf auch bei Dringlichkeit 10 KT nicht unterschreiten (§ 10c EU Abs. 2 VOB/A).
+Verhandlungsverfahren ohne Teilnahmewettbewerb: nur in den begründeten Ausnahmefällen des § 12 Abs. 1 VSVgV zulässig; die Anwendung ist in der Bekanntmachung gemäß § 35 VSVgV zu begründen (§ 12 Abs. 2 VSVgV). § 20 Abs. 3 VSVgV nennt eine Mindest-Angebotsfrist nur für das nicht offene Verfahren — die Frist muss angemessen sein (§ 20 Abs. 1 VSVgV).
+Verhandlungsvergabe: Im Regelfall richtet sich die Zulässigkeit nach § 8 Abs. 4 UVgO; für soziale und andere besondere Dienstleistungen (§ 49 Abs. 1 UVgO) und für verteidigungs- oder sicherheitsspezifische Aufträge (§ 51 Abs. 1 UVgO) gelten Sonderregeln. Zulässigkeitsgrund dokumentieren.
+Verhandlungsvergabe: Im Regelfall richtet sich die Zulässigkeit nach § 8 Abs. 4 UVgO; für verteidigungs- oder sicherheitsspezifische Aufträge gilt die Sonderregel des § 51 Abs. 1 UVgO. Zulässigkeitsgrund dokumentieren. Ohne Teilnahmewettbewerb sind grundsätzlich mindestens drei Unternehmen aufzufordern (§ 12 Abs. 2 UVgO); in den Fällen des § 8 Abs. 4 Nr. 9 bis 14 genügt ein Unternehmen (§ 12 Abs. 3 UVgO). Der Rechner plant die Variante mit Aufforderung zur Angebotsabgabe; § 12 Abs. 2 UVgO lässt auch die Aufforderung zur Teilnahme an Verhandlungen zu.
+Wurde bei der Übermittlung der Auftragsbekanntmachung ein späterer Veröffentlichungstag angegeben, ist dieser Tag für die Fristberechnung maßgeblich (§ 12 EU Abs. 3 Nr. 4 VOB/A). Tragen Sie in diesem Fall diesen Tag als Starttermin ein.
+Wurde bei der Übermittlung der Bekanntmachung ein späterer Veröffentlichungstag angegeben, ist dieser Tag für die Fristberechnung maßgeblich (§ 20 Abs. 2 Satz 3 VSVgV). Tragen Sie in diesem Fall diesen Tag als Starttermin ein.
+
+## Konflikt
+Der gewählte Starttermin der Teststellung (TT.MM.JJJJ) liegt vor der Aufforderung zur Teststellung (TT.MM.JJJJ) — frühestmöglich ist der TT.MM.JJJJ.
+Der gewählte Starttermin „Beginn der Bieterverhandlungen (Runde 1)" (TT.MM.JJJJ) liegt vor dem Versand der Einladung zur Bieterverhandlung (Runde 1) (TT.MM.JJJJ) — frühestmöglich ist der TT.MM.JJJJ.
+Der gewählte Termin der Aufforderung zur Angebotsabgabe (TT.MM.JJJJ) fällt auf den letzten Tag der Teilnahmefrist, die erst um 24:00 Uhr endet — frühestmöglich ist der TT.MM.JJJJ.
+Der gewählte Termin der Aufforderung zur Angebotsabgabe (TT.MM.JJJJ) liegt vor dem Ablauf der Teilnahmefrist (TT.MM.JJJJ) — frühestmöglich ist der TT.MM.JJJJ.
+
+## Meilenstein
+Abgabe der finalen Angebote
+Abgabe der finalen Angebote (bis 10:00 Uhr)
+Abgabe der optimierten Angebote
+Abgabe der optimierten Angebote (bis 10:00 Uhr)
+Ablauf der Angebotsfrist (Angebotsabgabe bis 10:00 Uhr)
+Ablauf der Angebotsfrist (Angebotsabgabe)
+Ablauf der Binde-/Zuschlagsfrist
+Ablauf der Erstangebotsfrist (Abgabe der Erstangebote bis 10:00 Uhr)
+Ablauf der Erstangebotsfrist (Abgabe der Erstangebote)
+Ablauf der Teilnahmefrist (Eingang der Teilnahmeanträge bis 10:00 Uhr)
+Ablauf der Teilnahmefrist (Eingang der Teilnahmeanträge)
+Ablauf der Wartefrist (§ 134 Abs. 2 GWB)
+Absendung der Aufforderung zur Angebotsabgabe
+Absendung der Auftragsbekanntmachung
+Absendung der Bekanntmachung oder angegebener späterer Veröffentlichungstag
+Anpassung der Vergabeunterlagen für die finalen Angebote abgeschlossen
+Anpassung der Vergabeunterlagen für die optimierten Angebote abgeschlossen
+Aufforderung zur Teststellung
+Aufklärung/Entscheidungsfindung abgeschlossen (Zuschlagsempfehlung)
+Auswertung der Teststellung abgeschlossen
+Beginn der Bieterpräsentationen
+Beginn der Bieterverhandlungen (Runde 1)
+Beginn der Bieterverhandlungen (Runde 2)
+Beginn der Teststellung
+Bewertung der Angebote abgeschlossen
+Bewertung der Erstangebote abgeschlossen
+Bewertung der Teilnahmeanträge abgeschlossen
+Bewertung der optimierten Angebote abgeschlossen
+Ende der Bieterpräsentationen
+Ende der Bieterverhandlungen (Runde 1)
+Ende der Bieterverhandlungen (Runde 2)
+Ende der Frist für Bewerberfragen
+Ende der Frist für Bieterfragen
+Ende der Teststellung
+Ende der eingegebenen Wartefrist
+Frühestmöglicher Zuschlag (Vertragsschluss)
+Geplanter Zuschlag nach eingegebener Wartefrist
+Interne Zuschlagsentscheidung
+Versand der Aufforderung zur Abgabe der finalen Angebote
+Versand der Aufforderung zur Abgabe der optimierten Angebote
+Versand der Aufforderung zur Angebotsabgabe
+Versand der Einladung zur Bieterverhandlung (Runde 1)
+Versand der Einladung zur Bieterverhandlung (Runde 2)
+Versand der Information an die nicht berücksichtigten Bieter (§ 134 Abs. 1 GWB)
+Versand der letzten Auskünfte/Klarstellungen
+Vorbewertung der Angebote abgeschlossen
+
+## Phase
+Angebotsphase
+Bewertung
+Teilnahmewettbewerb
+Teststellung
+Verhandlungsphase
+Zuschlag
+
+## Rechenweg
+Am Tag der internen Zuschlagsentscheidung möglich — gewählte Ausnahme: Die Informations- und Wartepflicht entfällt nach § 134 Abs. 3 Satz 1 GWB.
+Am Tag der internen Zuschlagsentscheidung möglich — unterhalb der EU-Schwellenwerte gilt die Informations- und Wartepflicht des § 134 GWB nicht; landesrechtliche Informations-/Wartepflichten sind gesondert zu prüfen.
+Am Tag nach dem Ende der eingegebenen Wartefrist (TT.MM.JJJJ)
+Am Tag nach dem Ende der eingegebenen Wartefrist (TT.MM.JJJJ); auf den nächsten Arbeitstag gelegt → TT.MM.JJJJ
+Bewertung und Versand je 0 AT ergäben den TT.MM.JJJJ; die Teilnahmefrist endet erst um 24:00 Uhr dieses Tages → Versand am folgenden Arbeitstag TT.MM.JJJJ
+Dauer n Arbeitstage (Starttag zählt mit) → TT.MM.JJJJ
+Ende nach eingegebener Dauer: 5 Kalendertage, gezählt ab dem Tag nach der Absendung → TT.MM.JJJJ
+Ende nach eingegebener Dauer: 5 Kalendertage, gezählt ab dem Tag nach der Absendung → TT.MM.JJJJ; Sa/So/Feiertag → auf den nächsten Arbeitstag TT.MM.JJJJ gelegt
+Frühestens am Tag nach Ablauf der Wartefrist (TT.MM.JJJJ)
+Frühestens am Tag nach Ablauf der Wartefrist (TT.MM.JJJJ); auf den nächsten Arbeitstag gelegt → TT.MM.JJJJ
+Nutzereingabe (Starttermin des Verfahrens)
+Nutzereingabe (fester Endtermin) — n Kalendertage ab Angebotsabgabe (TT.MM.JJJJ)
+Nutzereingabe (fester Starttermin)
+Nutzereingabe (fester Termin) — die Bewertung der Teilnahmeanträge muss bis dahin abgeschlossen sein
+Versand am selben Tag (TT.MM.JJJJ), 0 AT nach dem Ende der Anpassung der Vergabeunterlagen
+Versand am selben Tag (TT.MM.JJJJ), 0 AT nach dem Ende der Bewertung der Teilnahmeanträge
+Versand am selben Tag (TT.MM.JJJJ), 0 AT nach der Bewertung der Erstangebote
+am Tag der internen Zuschlagsentscheidung (TT.MM.JJJJ) — unverzüglicher Versand in Textform an die betroffenen Bieter und an Bewerber, die über die Ablehnung ihrer Bewerbung noch nicht informiert wurden (§ 134 Abs. 1 GWB)
+n Arbeitstage nach TT.MM.JJJJ → TT.MM.JJJJ (Finalisierung der Bewertung nach der Bieterpräsentation)
+n Arbeitstage nach TT.MM.JJJJ → TT.MM.JJJJ (Versand 1 AT nach dem Ende der Angebotsbewertung)
+n Arbeitstage nach TT.MM.JJJJ → TT.MM.JJJJ (Versand 1 AT nach dem Ende der Anpassung der Vergabeunterlagen)
+n Arbeitstage nach TT.MM.JJJJ → TT.MM.JJJJ (Versand 1 AT nach dem Ende der Bewertung der Teilnahmeanträge)
+n Arbeitstage nach TT.MM.JJJJ → TT.MM.JJJJ (Versand 1 AT nach dem Ende der Bieterpräsentationen)
+n Arbeitstage nach TT.MM.JJJJ → TT.MM.JJJJ (Versand 1 AT nach der Bewertung der Erstangebote)
+n Arbeitstage nach TT.MM.JJJJ → TT.MM.JJJJ (Versand 1 AT nach der Bewertung der optimierten Angebote)
+n Arbeitstage nach TT.MM.JJJJ → TT.MM.JJJJ (interne Bearbeitungszeit nach dem Ende der Bieterpräsentationen)
+n Arbeitstage nach TT.MM.JJJJ → TT.MM.JJJJ (interne Bearbeitungszeit nach dem Ende der Verhandlungsrunde 1)
+n Arbeitstage nach TT.MM.JJJJ → TT.MM.JJJJ (interne Bearbeitungszeit nach dem Ende der Verhandlungsrunde 2)
+n Arbeitstage nach TT.MM.JJJJ → TT.MM.JJJJ (interne Bearbeitungszeit nach der Bewertung der Erstangebote)
+n Arbeitstage nach TT.MM.JJJJ → TT.MM.JJJJ (interne Bearbeitungszeit nach der Bewertung der optimierten Angebote)
+n Arbeitstage nach TT.MM.JJJJ → TT.MM.JJJJ (interne Bearbeitungszeit)
+n Arbeitstage nach TT.MM.JJJJ → TT.MM.JJJJ (interne Bearbeitungszeit) — unverzüglicher Versand in Textform an die betroffenen Bieter und an Bewerber, die über die Ablehnung ihrer Bewerbung noch nicht informiert wurden (§ 134 Abs. 1 GWB); zusätzliche Bearbeitungszeit nur einplanen, soweit sie mit dem unverzüglichen Versand vereinbar ist
+n Arbeitstage nach TT.MM.JJJJ → TT.MM.JJJJ (interne Bearbeitungszeit; Grundlage der Bieterpräsentation)
+n Arbeitstage nach TT.MM.JJJJ → TT.MM.JJJJ (interne Bearbeitungszeit; Voraussetzung für Präsentation, Verhandlung und die nächste Angebotsrunde)
+n Arbeitstage nach TT.MM.JJJJ → TT.MM.JJJJ (interne Bearbeitungszeit; Voraussetzung für Verhandlungsrunde 2 bzw. die finale Angebotsrunde)
+n Arbeitstage nach TT.MM.JJJJ → TT.MM.JJJJ (interne Bearbeitungszeit; die Teilnahmefrist endet erst um 24:00 Uhr dieses Tages)
+n Arbeitstage nach TT.MM.JJJJ → TT.MM.JJJJ (nächster Arbeitstag nach dem Versand der Einladung zur Bieterverhandlung (Runde 1))
+n Arbeitstage nach TT.MM.JJJJ → TT.MM.JJJJ (nächster Arbeitstag nach dem Versand der Einladung zur Bieterverhandlung (Runde 2))
+n Arbeitstage nach TT.MM.JJJJ → TT.MM.JJJJ (nächster Arbeitstag nach der Aufforderung)
+n Arbeitstage nach TT.MM.JJJJ → TT.MM.JJJJ (nächster Arbeitstag nach der Bewertung der Erstangebote)
+n Arbeitstage nach TT.MM.JJJJ → TT.MM.JJJJ (nächster Arbeitstag nach der Vorbewertung der Angebote)
+n Kalendertage ab Angebotsabgabe (TT.MM.JJJJ) → TT.MM.JJJJ
+n Kalendertage ab TT.MM.JJJJ (Tag nach dem maßgeblichen Starttermin zählt als Tag 1) → TT.MM.JJJJ
+n Kalendertage ab TT.MM.JJJJ (Tag nach dem maßgeblichen Starttermin zählt als Tag 1) → TT.MM.JJJJ; Abgabe bis 10:00 Uhr statt Fristablauf 24:00 Uhr (Art. 3 Abs. 2 Buchst. b VO (EWG) 1182/71) → nächster Arbeitstag TT.MM.JJJJ, damit die volle Frist gewahrt bleibt
+n Kalendertage ab TT.MM.JJJJ (Tag nach dem maßgeblichen Starttermin zählt als Tag 1) → TT.MM.JJJJ; Sa/So/Feiertag → nächster Arbeitstag TT.MM.JJJJ (Art. 3 Abs. 4 VO (EWG) 1182/71)
+n Kalendertage ab TT.MM.JJJJ (Tag nach dem maßgeblichen Starttermin zählt als Tag 1) → TT.MM.JJJJ; Sa/So/Feiertag → nächster Arbeitstag TT.MM.JJJJ (Art. 3 Abs. 4 VO (EWG) 1182/71); Abgabe bis 10:00 Uhr statt Fristablauf 24:00 Uhr (Art. 3 Abs. 2 Buchst. b VO (EWG) 1182/71) → nächster Arbeitstag TT.MM.JJJJ, damit die volle Frist gewahrt bleibt
+n Kalendertage ab TT.MM.JJJJ (Tag nach der Absendung zählt als Tag 1) → TT.MM.JJJJ
+n Kalendertage ab TT.MM.JJJJ (Tag nach der Absendung zählt als Tag 1) → TT.MM.JJJJ (Praxiswert, keine gesetzliche Mindestfrist)
+n Kalendertage ab TT.MM.JJJJ (Tag nach der Absendung zählt als Tag 1) → TT.MM.JJJJ (Praxiswert; gesetzliches Minimum 10 KT, § 10 Abs. 1 Satz 1 VOB/A)
+n Kalendertage ab TT.MM.JJJJ (Tag nach der Absendung zählt als Tag 1) → TT.MM.JJJJ (Praxiswert; gesetzliches Minimum 10 KT, § 10c EU Abs. 2 VOB/A)
+n Kalendertage ab TT.MM.JJJJ (Tag nach der Absendung zählt als Tag 1) → TT.MM.JJJJ (Praxiswert; läuft ab dem Versand der Aufforderung)
+n Kalendertage ab TT.MM.JJJJ (Tag nach der Absendung zählt als Tag 1) → TT.MM.JJJJ (Praxiswert; ohne einvernehmliche Festlegung mindestens 10 KT, § 15 Abs. 3 SektVO)
+n Kalendertage ab TT.MM.JJJJ (Tag nach der Absendung zählt als Tag 1) → TT.MM.JJJJ (Praxiswert; § 10 Abs. 3 VOB/A verlangt nur eine ausreichende Frist ohne Zahlwert)
+n Kalendertage ab TT.MM.JJJJ (Tag nach der Absendung zählt als Tag 1) → TT.MM.JJJJ (Praxiswert; § 13 Abs. 1 UVgO verlangt nur eine ausreichende Frist ohne Zahlwert)
+n Kalendertage ab TT.MM.JJJJ (Tag nach der Absendung zählt als Tag 1) → TT.MM.JJJJ; Abgabe bis 10:00 Uhr statt Fristablauf 24:00 Uhr (Art. 3 Abs. 2 Buchst. b VO (EWG) 1182/71) → nächster Arbeitstag TT.MM.JJJJ, damit die volle Frist gewahrt bleibt
+n Kalendertage ab TT.MM.JJJJ (Tag nach der Absendung zählt als Tag 1) → TT.MM.JJJJ; Abgabe bis 10:00 Uhr statt Fristablauf 24:00 Uhr (Art. 3 Abs. 2 Buchst. b VO (EWG) 1182/71) → nächster Arbeitstag TT.MM.JJJJ, damit die volle Frist gewahrt bleibt (Praxiswert, keine gesetzliche Mindestfrist)
+n Kalendertage ab TT.MM.JJJJ (Tag nach der Absendung zählt als Tag 1) → TT.MM.JJJJ; Abgabe bis 10:00 Uhr statt Fristablauf 24:00 Uhr (Art. 3 Abs. 2 Buchst. b VO (EWG) 1182/71) → nächster Arbeitstag TT.MM.JJJJ, damit die volle Frist gewahrt bleibt (Praxiswert; gesetzliches Minimum 10 KT, § 10c EU Abs. 2 VOB/A)
+n Kalendertage ab TT.MM.JJJJ (Tag nach der Absendung zählt als Tag 1) → TT.MM.JJJJ; Abgabe bis 10:00 Uhr statt Fristablauf 24:00 Uhr (Art. 3 Abs. 2 Buchst. b VO (EWG) 1182/71) → nächster Arbeitstag TT.MM.JJJJ, damit die volle Frist gewahrt bleibt (Praxiswert; läuft ab dem Versand der Aufforderung)
+n Kalendertage ab TT.MM.JJJJ (Tag nach der Absendung zählt als Tag 1) → TT.MM.JJJJ; Abgabe bis 10:00 Uhr statt Fristablauf 24:00 Uhr (Art. 3 Abs. 2 Buchst. b VO (EWG) 1182/71) → nächster Arbeitstag TT.MM.JJJJ, damit die volle Frist gewahrt bleibt (Praxiswert; ohne einvernehmliche Festlegung mindestens 10 KT, § 15 Abs. 3 SektVO)
+n Kalendertage ab TT.MM.JJJJ (Tag nach der Absendung zählt als Tag 1) → TT.MM.JJJJ; Abgabe bis 10:00 Uhr statt Fristablauf 24:00 Uhr (§ 188 Abs. 1 BGB (entsprechend)) → nächster Arbeitstag TT.MM.JJJJ, damit die volle Frist gewahrt bleibt (Praxiswert, keine gesetzliche Mindestfrist)
+n Kalendertage ab TT.MM.JJJJ (Tag nach der Absendung zählt als Tag 1) → TT.MM.JJJJ; Abgabe bis 10:00 Uhr statt Fristablauf 24:00 Uhr (§ 188 Abs. 1 BGB (entsprechend)) → nächster Arbeitstag TT.MM.JJJJ, damit die volle Frist gewahrt bleibt (Praxiswert; gesetzliches Minimum 10 KT, § 10 Abs. 1 Satz 1 VOB/A)
+n Kalendertage ab TT.MM.JJJJ (Tag nach der Absendung zählt als Tag 1) → TT.MM.JJJJ; Abgabe bis 10:00 Uhr statt Fristablauf 24:00 Uhr (§ 188 Abs. 1 BGB (entsprechend)) → nächster Arbeitstag TT.MM.JJJJ, damit die volle Frist gewahrt bleibt (Praxiswert; § 10 Abs. 3 VOB/A verlangt nur eine ausreichende Frist ohne Zahlwert)
+n Kalendertage ab TT.MM.JJJJ (Tag nach der Absendung zählt als Tag 1) → TT.MM.JJJJ; Abgabe bis 10:00 Uhr statt Fristablauf 24:00 Uhr (§ 54 UVgO i. V. m. § 188 Abs. 1 BGB) → nächster Arbeitstag TT.MM.JJJJ, damit die volle Frist gewahrt bleibt (Praxiswert, keine gesetzliche Mindestfrist)
+n Kalendertage ab TT.MM.JJJJ (Tag nach der Absendung zählt als Tag 1) → TT.MM.JJJJ; Abgabe bis 10:00 Uhr statt Fristablauf 24:00 Uhr (§ 54 UVgO i. V. m. § 188 Abs. 1 BGB) → nächster Arbeitstag TT.MM.JJJJ, damit die volle Frist gewahrt bleibt (Praxiswert; läuft ab dem Versand der Aufforderung)
+n Kalendertage ab TT.MM.JJJJ (Tag nach der Absendung zählt als Tag 1) → TT.MM.JJJJ; Abgabe bis 10:00 Uhr statt Fristablauf 24:00 Uhr (§ 54 UVgO i. V. m. § 188 Abs. 1 BGB) → nächster Arbeitstag TT.MM.JJJJ, damit die volle Frist gewahrt bleibt (Praxiswert; § 13 Abs. 1 UVgO verlangt nur eine ausreichende Frist ohne Zahlwert)
+n Kalendertage ab TT.MM.JJJJ (Tag nach der Absendung zählt als Tag 1) → TT.MM.JJJJ; Sa/So/Feiertag → nächster Arbeitstag TT.MM.JJJJ (Art. 3 Abs. 4 VO (EWG) 1182/71)
+n Kalendertage ab TT.MM.JJJJ (Tag nach der Absendung zählt als Tag 1) → TT.MM.JJJJ; Sa/So/Feiertag → nächster Arbeitstag TT.MM.JJJJ (Art. 3 Abs. 4 VO (EWG) 1182/71) (Praxiswert, keine gesetzliche Mindestfrist)
+n Kalendertage ab TT.MM.JJJJ (Tag nach der Absendung zählt als Tag 1) → TT.MM.JJJJ; Sa/So/Feiertag → nächster Arbeitstag TT.MM.JJJJ (Art. 3 Abs. 4 VO (EWG) 1182/71) (Praxiswert; gesetzliches Minimum 10 KT, § 10c EU Abs. 2 VOB/A)
+n Kalendertage ab TT.MM.JJJJ (Tag nach der Absendung zählt als Tag 1) → TT.MM.JJJJ; Sa/So/Feiertag → nächster Arbeitstag TT.MM.JJJJ (Art. 3 Abs. 4 VO (EWG) 1182/71) (Praxiswert; läuft ab dem Versand der Aufforderung)
+n Kalendertage ab TT.MM.JJJJ (Tag nach der Absendung zählt als Tag 1) → TT.MM.JJJJ; Sa/So/Feiertag → nächster Arbeitstag TT.MM.JJJJ (Art. 3 Abs. 4 VO (EWG) 1182/71) (Praxiswert; ohne einvernehmliche Festlegung mindestens 10 KT, § 15 Abs. 3 SektVO)
+n Kalendertage ab TT.MM.JJJJ (Tag nach der Absendung zählt als Tag 1) → TT.MM.JJJJ; Sa/So/Feiertag → nächster Arbeitstag TT.MM.JJJJ (Art. 3 Abs. 4 VO (EWG) 1182/71); Abgabe bis 10:00 Uhr statt Fristablauf 24:00 Uhr (Art. 3 Abs. 2 Buchst. b VO (EWG) 1182/71) → nächster Arbeitstag TT.MM.JJJJ, damit die volle Frist gewahrt bleibt
+n Kalendertage ab TT.MM.JJJJ (Tag nach der Absendung zählt als Tag 1) → TT.MM.JJJJ; Sa/So/Feiertag → nächster Arbeitstag TT.MM.JJJJ (Art. 3 Abs. 4 VO (EWG) 1182/71); Abgabe bis 10:00 Uhr statt Fristablauf 24:00 Uhr (Art. 3 Abs. 2 Buchst. b VO (EWG) 1182/71) → nächster Arbeitstag TT.MM.JJJJ, damit die volle Frist gewahrt bleibt (Praxiswert, keine gesetzliche Mindestfrist)
+n Kalendertage ab TT.MM.JJJJ (Tag nach der Absendung zählt als Tag 1) → TT.MM.JJJJ; Sa/So/Feiertag → nächster Arbeitstag TT.MM.JJJJ (Art. 3 Abs. 4 VO (EWG) 1182/71); Abgabe bis 10:00 Uhr statt Fristablauf 24:00 Uhr (Art. 3 Abs. 2 Buchst. b VO (EWG) 1182/71) → nächster Arbeitstag TT.MM.JJJJ, damit die volle Frist gewahrt bleibt (Praxiswert; gesetzliches Minimum 10 KT, § 10c EU Abs. 2 VOB/A)
+n Kalendertage ab TT.MM.JJJJ (Tag nach der Absendung zählt als Tag 1) → TT.MM.JJJJ; Sa/So/Feiertag → nächster Arbeitstag TT.MM.JJJJ (Art. 3 Abs. 4 VO (EWG) 1182/71); Abgabe bis 10:00 Uhr statt Fristablauf 24:00 Uhr (Art. 3 Abs. 2 Buchst. b VO (EWG) 1182/71) → nächster Arbeitstag TT.MM.JJJJ, damit die volle Frist gewahrt bleibt (Praxiswert; läuft ab dem Versand der Aufforderung)
+n Kalendertage ab TT.MM.JJJJ (Tag nach der Absendung zählt als Tag 1) → TT.MM.JJJJ; Sa/So/Feiertag → nächster Arbeitstag TT.MM.JJJJ (Art. 3 Abs. 4 VO (EWG) 1182/71); Abgabe bis 10:00 Uhr statt Fristablauf 24:00 Uhr (Art. 3 Abs. 2 Buchst. b VO (EWG) 1182/71) → nächster Arbeitstag TT.MM.JJJJ, damit die volle Frist gewahrt bleibt (Praxiswert; ohne einvernehmliche Festlegung mindestens 10 KT, § 15 Abs. 3 SektVO)
+n Kalendertage ab TT.MM.JJJJ (Tag nach der Absendung zählt als Tag 1) → TT.MM.JJJJ; Sa/So/Feiertag → nächster Arbeitstag TT.MM.JJJJ (§ 193 BGB (entsprechend)) (Praxiswert, keine gesetzliche Mindestfrist)
+n Kalendertage ab TT.MM.JJJJ (Tag nach der Absendung zählt als Tag 1) → TT.MM.JJJJ; Sa/So/Feiertag → nächster Arbeitstag TT.MM.JJJJ (§ 193 BGB (entsprechend)) (Praxiswert; gesetzliches Minimum 10 KT, § 10 Abs. 1 Satz 1 VOB/A)
+n Kalendertage ab TT.MM.JJJJ (Tag nach der Absendung zählt als Tag 1) → TT.MM.JJJJ; Sa/So/Feiertag → nächster Arbeitstag TT.MM.JJJJ (§ 193 BGB (entsprechend)) (Praxiswert; läuft ab dem Versand der Aufforderung)
+n Kalendertage ab TT.MM.JJJJ (Tag nach der Absendung zählt als Tag 1) → TT.MM.JJJJ; Sa/So/Feiertag → nächster Arbeitstag TT.MM.JJJJ (§ 193 BGB (entsprechend)) (Praxiswert; § 10 Abs. 3 VOB/A verlangt nur eine ausreichende Frist ohne Zahlwert)
+n Kalendertage ab TT.MM.JJJJ (Tag nach der Absendung zählt als Tag 1) → TT.MM.JJJJ; Sa/So/Feiertag → nächster Arbeitstag TT.MM.JJJJ (§ 193 BGB (entsprechend)); Abgabe bis 10:00 Uhr statt Fristablauf 24:00 Uhr (§ 188 Abs. 1 BGB (entsprechend)) → nächster Arbeitstag TT.MM.JJJJ, damit die volle Frist gewahrt bleibt (Praxiswert, keine gesetzliche Mindestfrist)
+n Kalendertage ab TT.MM.JJJJ (Tag nach der Absendung zählt als Tag 1) → TT.MM.JJJJ; Sa/So/Feiertag → nächster Arbeitstag TT.MM.JJJJ (§ 54 UVgO i. V. m. § 193 BGB) (Praxiswert, keine gesetzliche Mindestfrist)
+n Kalendertage ab TT.MM.JJJJ (Tag nach der Absendung zählt als Tag 1) → TT.MM.JJJJ; Sa/So/Feiertag → nächster Arbeitstag TT.MM.JJJJ (§ 54 UVgO i. V. m. § 193 BGB) (Praxiswert; läuft ab dem Versand der Aufforderung)
+n Kalendertage ab TT.MM.JJJJ (Tag nach der Absendung zählt als Tag 1) → TT.MM.JJJJ; Sa/So/Feiertag → nächster Arbeitstag TT.MM.JJJJ (§ 54 UVgO i. V. m. § 193 BGB) (Praxiswert; § 13 Abs. 1 UVgO verlangt nur eine ausreichende Frist ohne Zahlwert)
+n Kalendertage ab TT.MM.JJJJ (Tag nach der Absendung zählt als Tag 1) → TT.MM.JJJJ; Sa/So/Feiertag → nächster Arbeitstag TT.MM.JJJJ (§ 54 UVgO i. V. m. § 193 BGB); Abgabe bis 10:00 Uhr statt Fristablauf 24:00 Uhr (§ 54 UVgO i. V. m. § 188 Abs. 1 BGB) → nächster Arbeitstag TT.MM.JJJJ, damit die volle Frist gewahrt bleibt (Praxiswert, keine gesetzliche Mindestfrist)
+n Kalendertage ab TT.MM.JJJJ (Tag nach der Absendung zählt als Tag 1) → TT.MM.JJJJ; Sa/So/Feiertag → nächster Arbeitstag TT.MM.JJJJ (§ 54 UVgO i. V. m. § 193 BGB); Abgabe bis 10:00 Uhr statt Fristablauf 24:00 Uhr (§ 54 UVgO i. V. m. § 188 Abs. 1 BGB) → nächster Arbeitstag TT.MM.JJJJ, damit die volle Frist gewahrt bleibt (Praxiswert; läuft ab dem Versand der Aufforderung)
+n Kalendertage ab TT.MM.JJJJ (Tag nach der Absendung zählt als Tag 1) → TT.MM.JJJJ; Sa/So/Feiertag → nächster Arbeitstag TT.MM.JJJJ (§ 54 UVgO i. V. m. § 193 BGB); Abgabe bis 10:00 Uhr statt Fristablauf 24:00 Uhr (§ 54 UVgO i. V. m. § 188 Abs. 1 BGB) → nächster Arbeitstag TT.MM.JJJJ, damit die volle Frist gewahrt bleibt (Praxiswert; § 13 Abs. 1 UVgO verlangt nur eine ausreichende Frist ohne Zahlwert)
+n Kalendertage vor Ablauf der Angebotsfrist (TT.MM.JJJJ) → TT.MM.JJJJ (Praxiswert)
+n Kalendertage vor Ablauf der Angebotsfrist (TT.MM.JJJJ) → TT.MM.JJJJ; kein Arbeitstag → vorheriger Arbeitstag TT.MM.JJJJ (Praxiswert)
+n Kalendertage vor Ablauf der Angebotsfrist → TT.MM.JJJJ (Praxiswert; gesetzliches Minimum 4 KT, § 12a EU Abs. 3, § 10b EU Abs. 6 Nr. 1 VOB/A)
+n Kalendertage vor Ablauf der Angebotsfrist → TT.MM.JJJJ (Praxiswert; gesetzliches Minimum 4 KT, § 12a EU Abs. 3, § 10c EU Abs. 1 i. V. m. § 10b EU Abs. 6 Nr. 1 VOB/A)
+n Kalendertage vor Ablauf der Angebotsfrist → TT.MM.JJJJ (Praxiswert; gesetzliches Minimum 4 KT, § 16 Abs. 3 Nr. 1 SektVO)
+n Kalendertage vor Ablauf der Angebotsfrist → TT.MM.JJJJ (Praxiswert; gesetzliches Minimum 4 KT, § 20 Abs. 3 Satz 1 Nr. 1 VgV)
+n Kalendertage vor Ablauf der Angebotsfrist → TT.MM.JJJJ (Praxiswert; gesetzliches Minimum 4 KT, § 20 Abs. 3 Satz 1 Nr. 1 VgV; nach seinem Wortlaut gilt § 20 Abs. 3 VgV „abgesehen von den in § 41 Absatz 2 und 3 geregelten Fällen"; die Folgen der besonderen Zugangsbedingungen richten sich nach § 41 VgV)
+n Kalendertage vor Ablauf der Angebotsfrist → TT.MM.JJJJ (Praxiswert; gesetzliches Minimum 4 KT, § 20 Abs. 5 VSVgV)
+n Kalendertage vor Ablauf der Angebotsfrist → TT.MM.JJJJ (Praxiswert; gesetzliches Minimum 6 KT, § 12a EU Abs. 3 VOB/A)
+n Kalendertage vor Ablauf der Angebotsfrist → TT.MM.JJJJ (Praxiswert; gesetzliches Minimum 6 KT, § 12a EU Abs. 3, § 10b EU Abs. 6 Nr. 1 VOB/A)
+n Kalendertage vor Ablauf der Angebotsfrist → TT.MM.JJJJ (Praxiswert; gesetzliches Minimum 6 KT, § 12a EU Abs. 3, § 10c EU Abs. 1 i. V. m. § 10b EU Abs. 6 Nr. 1 VOB/A)
+n Kalendertage vor Ablauf der Angebotsfrist → TT.MM.JJJJ (Praxiswert; gesetzliches Minimum 6 KT, § 16 Abs. 3 Nr. 1 SektVO)
+n Kalendertage vor Ablauf der Angebotsfrist → TT.MM.JJJJ (Praxiswert; gesetzliches Minimum 6 KT, § 18 KonzVgV)
+n Kalendertage vor Ablauf der Angebotsfrist → TT.MM.JJJJ (Praxiswert; gesetzliches Minimum 6 KT, § 20 Abs. 3 Satz 1 Nr. 1 VgV)
+n Kalendertage vor Ablauf der Angebotsfrist → TT.MM.JJJJ (Praxiswert; gesetzliches Minimum 6 KT, § 20 Abs. 3 Satz 1 Nr. 1 VgV; nach seinem Wortlaut gilt § 20 Abs. 3 VgV „abgesehen von den in § 41 Absatz 2 und 3 geregelten Fällen"; die Folgen der besonderen Zugangsbedingungen richten sich nach § 41 VgV)
+n Kalendertage vor Ablauf der Angebotsfrist → TT.MM.JJJJ (Praxiswert; gesetzliches Minimum 6 KT, § 20 Abs. 5 VSVgV)
+n Kalendertage vor Ablauf der Angebotsfrist → TT.MM.JJJJ (Praxiswert; kein gesetzliches Minimum)
+n Kalendertage vor Ablauf der Angebotsfrist → TT.MM.JJJJ (Praxiswert; § 20 Abs. 5 VSVgV nennt für dieses Verhandlungsverfahren keine bezifferte Auskunftsfrist; der Abstand ist ein Planungswert)
+n Kalendertage vor Ablauf der Angebotsfrist → TT.MM.JJJJ; kein Arbeitstag → vorheriger Arbeitstag TT.MM.JJJJ, 10 Kalendertage vor Ablauf der Angebotsfrist (Praxiswert; gesetzliches Minimum 6 KT, § 12a EU Abs. 3 VOB/A)
+n Kalendertage vor Ablauf der Angebotsfrist → TT.MM.JJJJ; kein Arbeitstag → vorheriger Arbeitstag TT.MM.JJJJ, 10 Kalendertage vor Ablauf der Angebotsfrist (Praxiswert; gesetzliches Minimum 6 KT, § 12a EU Abs. 3, § 10b EU Abs. 6 Nr. 1 VOB/A)
+n Kalendertage vor Ablauf der Angebotsfrist → TT.MM.JJJJ; kein Arbeitstag → vorheriger Arbeitstag TT.MM.JJJJ, 10 Kalendertage vor Ablauf der Angebotsfrist (Praxiswert; gesetzliches Minimum 6 KT, § 12a EU Abs. 3, § 10c EU Abs. 1 i. V. m. § 10b EU Abs. 6 Nr. 1 VOB/A)
+n Kalendertage vor Ablauf der Angebotsfrist → TT.MM.JJJJ; kein Arbeitstag → vorheriger Arbeitstag TT.MM.JJJJ, 10 Kalendertage vor Ablauf der Angebotsfrist (Praxiswert; gesetzliches Minimum 6 KT, § 16 Abs. 3 Nr. 1 SektVO)
+n Kalendertage vor Ablauf der Angebotsfrist → TT.MM.JJJJ; kein Arbeitstag → vorheriger Arbeitstag TT.MM.JJJJ, 10 Kalendertage vor Ablauf der Angebotsfrist (Praxiswert; gesetzliches Minimum 6 KT, § 18 KonzVgV)
+n Kalendertage vor Ablauf der Angebotsfrist → TT.MM.JJJJ; kein Arbeitstag → vorheriger Arbeitstag TT.MM.JJJJ, 10 Kalendertage vor Ablauf der Angebotsfrist (Praxiswert; gesetzliches Minimum 6 KT, § 20 Abs. 3 Satz 1 Nr. 1 VgV)
+n Kalendertage vor Ablauf der Angebotsfrist → TT.MM.JJJJ; kein Arbeitstag → vorheriger Arbeitstag TT.MM.JJJJ, 10 Kalendertage vor Ablauf der Angebotsfrist (Praxiswert; gesetzliches Minimum 6 KT, § 20 Abs. 5 VSVgV)
+n Kalendertage vor Ablauf der Angebotsfrist → TT.MM.JJJJ; kein Arbeitstag → vorheriger Arbeitstag TT.MM.JJJJ, 10 Kalendertage vor Ablauf der Angebotsfrist (Praxiswert; kein gesetzliches Minimum)
+n Kalendertage vor Ablauf der Angebotsfrist → TT.MM.JJJJ; kein Arbeitstag → vorheriger Arbeitstag TT.MM.JJJJ, 10 Kalendertage vor Ablauf der Angebotsfrist (Praxiswert; § 20 Abs. 5 VSVgV nennt für dieses Verhandlungsverfahren keine bezifferte Auskunftsfrist; der Abstand ist ein Planungswert)
+n Kalendertage vor Ablauf der Angebotsfrist → TT.MM.JJJJ; kein Arbeitstag → vorheriger Arbeitstag TT.MM.JJJJ, 11 Kalendertage vor Ablauf der Angebotsfrist (Praxiswert; kein gesetzliches Minimum)
+n Kalendertage vor Ablauf der Angebotsfrist → TT.MM.JJJJ; kein Arbeitstag → vorheriger Arbeitstag TT.MM.JJJJ, 4 Kalendertage vor Ablauf der Angebotsfrist (Praxiswert; gesetzliches Minimum 6 KT, § 12a EU Abs. 3 VOB/A)
+n Kalendertage vor Ablauf der Angebotsfrist → TT.MM.JJJJ; kein Arbeitstag → vorheriger Arbeitstag TT.MM.JJJJ, 4 Kalendertage vor Ablauf der Angebotsfrist (Praxiswert; gesetzliches Minimum 6 KT, § 16 Abs. 3 Nr. 1 SektVO)
+n Kalendertage vor Ablauf der Angebotsfrist → TT.MM.JJJJ; kein Arbeitstag → vorheriger Arbeitstag TT.MM.JJJJ, 4 Kalendertage vor Ablauf der Angebotsfrist (Praxiswert; gesetzliches Minimum 6 KT, § 18 KonzVgV)
+n Kalendertage vor Ablauf der Angebotsfrist → TT.MM.JJJJ; kein Arbeitstag → vorheriger Arbeitstag TT.MM.JJJJ, 4 Kalendertage vor Ablauf der Angebotsfrist (Praxiswert; gesetzliches Minimum 6 KT, § 20 Abs. 3 Satz 1 Nr. 1 VgV)
+n Kalendertage vor Ablauf der Angebotsfrist → TT.MM.JJJJ; kein Arbeitstag → vorheriger Arbeitstag TT.MM.JJJJ, 4 Kalendertage vor Ablauf der Angebotsfrist (Praxiswert; kein gesetzliches Minimum)
+n Kalendertage vor Ablauf der Angebotsfrist → TT.MM.JJJJ; kein Arbeitstag → vorheriger Arbeitstag TT.MM.JJJJ, 4 Kalendertage vor Ablauf der Angebotsfrist (Praxiswert; § 20 Abs. 5 VSVgV nennt für dieses Verhandlungsverfahren keine bezifferte Auskunftsfrist; der Abstand ist ein Planungswert)
+n Kalendertage vor Ablauf der Angebotsfrist → TT.MM.JJJJ; kein Arbeitstag → vorheriger Arbeitstag TT.MM.JJJJ, 5 Kalendertage vor Ablauf der Angebotsfrist (Praxiswert; gesetzliches Minimum 6 KT, § 12a EU Abs. 3 VOB/A)
+n Kalendertage vor Ablauf der Angebotsfrist → TT.MM.JJJJ; kein Arbeitstag → vorheriger Arbeitstag TT.MM.JJJJ, 5 Kalendertage vor Ablauf der Angebotsfrist (Praxiswert; gesetzliches Minimum 6 KT, § 12a EU Abs. 3, § 10b EU Abs. 6 Nr. 1 VOB/A)
+n Kalendertage vor Ablauf der Angebotsfrist → TT.MM.JJJJ; kein Arbeitstag → vorheriger Arbeitstag TT.MM.JJJJ, 5 Kalendertage vor Ablauf der Angebotsfrist (Praxiswert; gesetzliches Minimum 6 KT, § 12a EU Abs. 3, § 10c EU Abs. 1 i. V. m. § 10b EU Abs. 6 Nr. 1 VOB/A)
+n Kalendertage vor Ablauf der Angebotsfrist → TT.MM.JJJJ; kein Arbeitstag → vorheriger Arbeitstag TT.MM.JJJJ, 5 Kalendertage vor Ablauf der Angebotsfrist (Praxiswert; gesetzliches Minimum 6 KT, § 16 Abs. 3 Nr. 1 SektVO)
+n Kalendertage vor Ablauf der Angebotsfrist → TT.MM.JJJJ; kein Arbeitstag → vorheriger Arbeitstag TT.MM.JJJJ, 5 Kalendertage vor Ablauf der Angebotsfrist (Praxiswert; gesetzliches Minimum 6 KT, § 18 KonzVgV)
+n Kalendertage vor Ablauf der Angebotsfrist → TT.MM.JJJJ; kein Arbeitstag → vorheriger Arbeitstag TT.MM.JJJJ, 5 Kalendertage vor Ablauf der Angebotsfrist (Praxiswert; gesetzliches Minimum 6 KT, § 20 Abs. 3 Satz 1 Nr. 1 VgV)
+n Kalendertage vor Ablauf der Angebotsfrist → TT.MM.JJJJ; kein Arbeitstag → vorheriger Arbeitstag TT.MM.JJJJ, 5 Kalendertage vor Ablauf der Angebotsfrist (Praxiswert; gesetzliches Minimum 6 KT, § 20 Abs. 5 VSVgV)
+n Kalendertage vor Ablauf der Angebotsfrist → TT.MM.JJJJ; kein Arbeitstag → vorheriger Arbeitstag TT.MM.JJJJ, 5 Kalendertage vor Ablauf der Angebotsfrist (Praxiswert; kein gesetzliches Minimum)
+n Kalendertage vor Ablauf der Angebotsfrist → TT.MM.JJJJ; kein Arbeitstag → vorheriger Arbeitstag TT.MM.JJJJ, 5 Kalendertage vor Ablauf der Angebotsfrist (Praxiswert; § 20 Abs. 5 VSVgV nennt für dieses Verhandlungsverfahren keine bezifferte Auskunftsfrist; der Abstand ist ein Planungswert)
+n Kalendertage vor Ablauf der Angebotsfrist → TT.MM.JJJJ; kein Arbeitstag → vorheriger Arbeitstag TT.MM.JJJJ, 6 Kalendertage vor Ablauf der Angebotsfrist (Praxiswert; gesetzliches Minimum 6 KT, § 20 Abs. 3 Satz 1 Nr. 1 VgV)
+n Kalendertage vor Ablauf der Angebotsfrist → TT.MM.JJJJ; kein Arbeitstag → vorheriger Arbeitstag TT.MM.JJJJ, 8 Kalendertage vor Ablauf der Angebotsfrist (Praxiswert; kein gesetzliches Minimum)
+n Kalendertage vor Ablauf der Teilnahmefrist (TT.MM.JJJJ) → TT.MM.JJJJ (Praxiswert)
+n Kalendertage vor Ablauf der Teilnahmefrist (TT.MM.JJJJ) → TT.MM.JJJJ; kein Arbeitstag → vorheriger Arbeitstag TT.MM.JJJJ (Praxiswert)
+n Kalendertage; die Frist beginnt am Tag nach der Absendung (§ 134 Abs. 2 Satz 3 GWB) → TT.MM.JJJJ. Stillhaltefrist (§ 134 Abs. 2 GWB)
+n Kalendertage; die Frist beginnt am Tag nach der Absendung (§ 134 Abs. 2 Satz 3 GWB) → TT.MM.JJJJ; Sa/So/Feiertag → vorsorglich auf den nächsten Arbeitstag TT.MM.JJJJ verlängert (entsprechend Art. 3 Abs. 4 VO (EWG) 1182/71)
+
+## Rechtsgrundlage
+§ 10a EU Abs. 1 VOB/A
+§ 10a EU Abs. 1 i. V. m. Abs. 4 VOB/A
+§ 10a EU Abs. 3 VOB/A
+§ 10b EU Abs. 1 VOB/A
+§ 10b EU Abs. 2 VOB/A
+§ 10b EU Abs. 2 i. V. m. Abs. 4 VOB/A
+§ 10b EU Abs. 5 Nr. 1 VOB/A
+§ 10b EU Abs. 5 Nr. 2 VOB/A
+§ 10c EU Abs. 1 i. V. m. § 10b EU Abs. 1 VOB/A
+§ 10c EU Abs. 1 i. V. m. § 10b EU Abs. 2 VOB/A
+§ 10c EU Abs. 1 i. V. m. § 10b EU Abs. 2 und 4 VOB/A
+§ 10c EU Abs. 1 i. V. m. § 10b EU Abs. 5 Nr. 1 VOB/A
+§ 10c EU Abs. 1 i. V. m. § 10b EU Abs. 5 Nr. 2 VOB/A
+§ 134 Abs. 2 GWB
+§ 134 Abs. 2 Satz 1 GWB
+§ 134 Abs. 2 Satz 2 GWB
+§ 14 Abs. 2 SektVO
+§ 14 Abs. 2 i. V. m. Abs. 4 SektVO
+§ 14 Abs. 3 SektVO
+§ 15 Abs. 2 SektVO
+§ 15 Abs. 2 VgV
+§ 15 Abs. 2 i. V. m. Abs. 4 VgV
+§ 15 Abs. 2 i. V. m. Abs. 4 VgV, § 41 Abs. 2 und 3 VgV
+§ 15 Abs. 3 VgV
+§ 16 Abs. 2 VgV
+§ 16 Abs. 3 VgV
+§ 16 Abs. 5 VgV
+§ 16 Abs. 5 i. V. m. Abs. 8 VgV
+§ 16 Abs. 7 VgV
+§ 17 Abs. 2 VgV
+§ 17 Abs. 3 VgV
+§ 17 Abs. 6 VgV
+§ 17 Abs. 6 i. V. m. Abs. 9 VgV
+§ 17 Abs. 8 VgV
+§ 20 Abs. 2 Satz 1 VSVgV
+§ 20 Abs. 2 Satz 1 i. V. m. Abs. 4 Satz 1 VSVgV
+§ 20 Abs. 2 Satz 2 VSVgV
+§ 20 Abs. 3 Satz 1 VSVgV
+§ 20 Abs. 3 Satz 1 i. V. m. Abs. 4 Satz 2 VSVgV
+§ 20 Abs. 3 Satz 2 VSVgV
+§ 27 Abs. 3 KonzVgV
+§ 27 Abs. 4 Satz 1 KonzVgV
+§ 27 Abs. 4 Satz 1 und 2 KonzVgV
+
+## Rechtsstand
+Dezember 2026
+
+## Warnung am Termin
+Angebotsfrist von 8 KT liegt unter der regulären Mindestfrist von 25 KT (§ 16 Abs. 5 i. V. m. Abs. 8 VgV). Mit Ausnahme oberster Bundesbehörden kann der Auftraggeber die Angebotsfrist mit den aufgeforderten Bewerbern einvernehmlich festlegen, sofern allen dieselbe Frist gewährt wird; eine feste Tageszahl nennt § 16 Abs. 6 Satz 1 VgV dafür nicht. Unterbleibt die einvernehmliche Festlegung, nennt § 16 Abs. 6 Satz 2 VgV mindestens zehn Tage ab dem Tag nach der Absendung der Aufforderung zur Angebotsabgabe. Die Frist muss in jedem Fall angemessen sein (§ 20 Abs. 1 VgV).
+Angebotsfrist von 8 KT liegt unter der regulären Mindestfrist von 25 KT (§ 17 Abs. 6 i. V. m. Abs. 9 VgV). Mit Ausnahme oberster Bundesbehörden kann der Auftraggeber die Angebotsfrist mit den aufgeforderten Bewerbern einvernehmlich festlegen, sofern allen dieselbe Frist gewährt wird; eine feste Tageszahl nennt § 17 Abs. 7 Satz 1 VgV dafür nicht. Unterbleibt die einvernehmliche Festlegung, nennt § 17 Abs. 7 Satz 2 VgV mindestens zehn Tage ab dem Tag nach der Absendung der Aufforderung zur Angebotsabgabe. Die Frist muss in jedem Fall angemessen sein (§ 20 Abs. 1 VgV).
+Angebotsfrist von 8 KT unterschreitet die gesetzliche Mindestfrist von 10 KT (§ 10 Abs. 1 Satz 1 VOB/A).
+Angebotsfrist von 8 KT unterschreitet die gesetzliche Mindestfrist von 10 KT (§ 10c EU Abs. 2 VOB/A).
+Angebotsfrist von 8 KT unterschreitet die gesetzliche Mindestfrist von 17 KT (§ 27 Abs. 4 Satz 1 und 2 KonzVgV).
+Angebotsfrist von 8 KT unterschreitet die gesetzliche Mindestfrist von 25 KT (§ 10b EU Abs. 2 i. V. m. Abs. 4 VOB/A).
+Angebotsfrist von 8 KT unterschreitet die gesetzliche Mindestfrist von 25 KT (§ 10c EU Abs. 1 i. V. m. § 10b EU Abs. 2 und 4 VOB/A).
+Angebotsfrist von 8 KT unterschreitet die gesetzliche Mindestfrist von 30 KT (§ 10a EU Abs. 1 i. V. m. Abs. 4 VOB/A).
+Angebotsfrist von 8 KT unterschreitet die gesetzliche Mindestfrist von 30 KT (§ 14 Abs. 2 i. V. m. Abs. 4 SektVO).
+Angebotsfrist von 8 KT unterschreitet die gesetzliche Mindestfrist von 30 KT (§ 15 Abs. 2 i. V. m. Abs. 4 VgV).
+Angebotsfrist von 8 KT unterschreitet die gesetzliche Mindestfrist von 30 KT (§ 27 Abs. 3 KonzVgV).
+Angebotsfrist von 8 KT unterschreitet die gesetzliche Mindestfrist von 35 KT (§ 20 Abs. 3 Satz 1 i. V. m. Abs. 4 Satz 2 VSVgV).
+Angebotsfrist von 8 KT unterschreitet die ohne einvernehmliche Festlegung geltende Mindestfrist von 10 KT (§ 15 Abs. 3 SektVO) — kürzer nur im gegenseitigen Einvernehmen mit allen Bewerbern (dieselbe Frist für alle ausgewählten Bewerber).
+Der Abgabetermin TT.MM.JJJJ fällt auf Heiligabend — formal ein Arbeitstag, faktisch vielerorts Betriebsruhe; die Frist sollte angepasst werden.
+Der Abgabetermin TT.MM.JJJJ fällt auf Silvester — formal ein Arbeitstag, faktisch vielerorts Betriebsruhe; die Frist sollte angepasst werden.
+Der geplante Zuschlag (TT.MM.JJJJ) liegt nach dem Ende der Bindefrist (TT.MM.JJJJ). Fristen und weiteres Vorgehen prüfen.
+Die eingegebene Wartefrist von 5 KT unterschreitet die gesetzliche Frist von 10 KT (§ 134 Abs. 2 Satz 2 GWB). Der 10. Kalendertag nach dem geplanten Versand der Bieterinformation ist der TT.MM.JJJJ. Die Folgen eines Verstoßes gegen § 134 GWB regelt § 135 Abs. 1 Nr. 1 GWB.
+Für das nicht offene Verfahren nach § 15 SektVO ist in diesem Profil keine Verhandlungsrunde voreingestellt.
+Für das offene Verfahren nach § 14 SektVO ist in diesem Profil keine Verhandlungsrunde voreingestellt.
+Geplanter Versand der letzten Auskünfte am TT.MM.JJJJ, 3 KT vor Ablauf der Angebotsfrist. Für rechtzeitig angeforderte Zusatzinformationen sind spätestens 6 KT vorgesehen (§ 12a EU Abs. 3 VOB/A). Die Folgen für die Angebotsfrist sind gesondert zu prüfen.
+Geplanter Versand der letzten Auskünfte am TT.MM.JJJJ, 3 KT vor Ablauf der Angebotsfrist. Für rechtzeitig angeforderte Zusatzinformationen sind spätestens 6 KT vorgesehen (§ 12a EU Abs. 3 VOB/A). Ob und wie lange die Angebotsfrist zu verlängern ist, richtet sich nach § 10a EU Abs. 6 VOB/A.
+Geplanter Versand der letzten Auskünfte am TT.MM.JJJJ, 3 KT vor Ablauf der Angebotsfrist. Für rechtzeitig angeforderte Zusatzinformationen sind spätestens 6 KT vorgesehen (§ 12a EU Abs. 3, § 10b EU Abs. 6 Nr. 1 VOB/A). Ob und wie lange die Angebotsfrist zu verlängern ist, richtet sich nach § 10b EU Abs. 6 VOB/A.
+Geplanter Versand der letzten Auskünfte am TT.MM.JJJJ, 3 KT vor Ablauf der Angebotsfrist. Für rechtzeitig angeforderte Zusatzinformationen sind spätestens 6 KT vorgesehen (§ 12a EU Abs. 3, § 10c EU Abs. 1 i. V. m. § 10b EU Abs. 6 Nr. 1 VOB/A). Ob und wie lange die Angebotsfrist zu verlängern ist, richtet sich nach § 10c EU Abs. 1 i. V. m. § 10b EU Abs. 6 VOB/A.
+Geplanter Versand der letzten Auskünfte am TT.MM.JJJJ, 3 KT vor Ablauf der Angebotsfrist. Für rechtzeitig angeforderte Zusatzinformationen sind spätestens 6 KT vorgesehen (§ 16 Abs. 3 Nr. 1 SektVO). Ob und wie lange die Angebotsfrist zu verlängern ist, richtet sich nach § 16 Abs. 3 SektVO.
+Geplanter Versand der letzten Auskünfte am TT.MM.JJJJ, 3 KT vor Ablauf der Angebotsfrist. Für rechtzeitig angeforderte Zusatzinformationen sind spätestens 6 KT vorgesehen (§ 18 KonzVgV). Die Folgen für die Angebotsfrist sind gesondert zu prüfen.
+Geplanter Versand der letzten Auskünfte am TT.MM.JJJJ, 3 KT vor Ablauf der Angebotsfrist. Für rechtzeitig angeforderte Zusatzinformationen sind spätestens 6 KT vorgesehen (§ 20 Abs. 3 Satz 1 Nr. 1 VgV). Ob und wie lange die Angebotsfrist zu verlängern ist, richtet sich nach § 20 Abs. 3 VgV.
+Geplanter Versand der letzten Auskünfte am TT.MM.JJJJ, 3 KT vor Ablauf der Angebotsfrist. Für rechtzeitig angeforderte Zusatzinformationen sind spätestens 6 KT vorgesehen (§ 20 Abs. 5 VSVgV). Ob und wie lange die Angebotsfrist zu verlängern ist, richtet sich nach § 20 Abs. 6 VSVgV.
+Geplanter Versand der letzten Auskünfte am TT.MM.JJJJ, 4 KT vor Ablauf der Angebotsfrist. Für rechtzeitig angeforderte Zusatzinformationen sind spätestens 6 KT vorgesehen (§ 12a EU Abs. 3 VOB/A). Die Folgen für die Angebotsfrist sind gesondert zu prüfen.
+Geplanter Versand der letzten Auskünfte am TT.MM.JJJJ, 4 KT vor Ablauf der Angebotsfrist. Für rechtzeitig angeforderte Zusatzinformationen sind spätestens 6 KT vorgesehen (§ 16 Abs. 3 Nr. 1 SektVO). Ob und wie lange die Angebotsfrist zu verlängern ist, richtet sich nach § 16 Abs. 3 SektVO.
+Geplanter Versand der letzten Auskünfte am TT.MM.JJJJ, 4 KT vor Ablauf der Angebotsfrist. Für rechtzeitig angeforderte Zusatzinformationen sind spätestens 6 KT vorgesehen (§ 18 KonzVgV). Die Folgen für die Angebotsfrist sind gesondert zu prüfen.
+Geplanter Versand der letzten Auskünfte am TT.MM.JJJJ, 4 KT vor Ablauf der Angebotsfrist. Für rechtzeitig angeforderte Zusatzinformationen sind spätestens 6 KT vorgesehen (§ 20 Abs. 3 Satz 1 Nr. 1 VgV). Ob und wie lange die Angebotsfrist zu verlängern ist, richtet sich nach § 20 Abs. 3 VgV.
+Geplanter Versand der letzten Auskünfte am TT.MM.JJJJ, 5 KT vor Ablauf der Angebotsfrist. Für rechtzeitig angeforderte Zusatzinformationen sind spätestens 6 KT vorgesehen (§ 12a EU Abs. 3 VOB/A). Ob und wie lange die Angebotsfrist zu verlängern ist, richtet sich nach § 10a EU Abs. 6 VOB/A.
+Geplanter Versand der letzten Auskünfte am TT.MM.JJJJ, 5 KT vor Ablauf der Angebotsfrist. Für rechtzeitig angeforderte Zusatzinformationen sind spätestens 6 KT vorgesehen (§ 12a EU Abs. 3, § 10b EU Abs. 6 Nr. 1 VOB/A). Ob und wie lange die Angebotsfrist zu verlängern ist, richtet sich nach § 10b EU Abs. 6 VOB/A.
+Geplanter Versand der letzten Auskünfte am TT.MM.JJJJ, 5 KT vor Ablauf der Angebotsfrist. Für rechtzeitig angeforderte Zusatzinformationen sind spätestens 6 KT vorgesehen (§ 12a EU Abs. 3, § 10c EU Abs. 1 i. V. m. § 10b EU Abs. 6 Nr. 1 VOB/A). Ob und wie lange die Angebotsfrist zu verlängern ist, richtet sich nach § 10c EU Abs. 1 i. V. m. § 10b EU Abs. 6 VOB/A.
+Geplanter Versand der letzten Auskünfte am TT.MM.JJJJ, 5 KT vor Ablauf der Angebotsfrist. Für rechtzeitig angeforderte Zusatzinformationen sind spätestens 6 KT vorgesehen (§ 16 Abs. 3 Nr. 1 SektVO). Ob und wie lange die Angebotsfrist zu verlängern ist, richtet sich nach § 16 Abs. 3 SektVO.
+Geplanter Versand der letzten Auskünfte am TT.MM.JJJJ, 5 KT vor Ablauf der Angebotsfrist. Für rechtzeitig angeforderte Zusatzinformationen sind spätestens 6 KT vorgesehen (§ 18 KonzVgV). Die Folgen für die Angebotsfrist sind gesondert zu prüfen.
+Geplanter Versand der letzten Auskünfte am TT.MM.JJJJ, 5 KT vor Ablauf der Angebotsfrist. Für rechtzeitig angeforderte Zusatzinformationen sind spätestens 6 KT vorgesehen (§ 20 Abs. 3 Satz 1 Nr. 1 VgV). Ob und wie lange die Angebotsfrist zu verlängern ist, richtet sich nach § 20 Abs. 3 VgV.
+Geplanter Versand der letzten Auskünfte am TT.MM.JJJJ, 5 KT vor Ablauf der Angebotsfrist. Für rechtzeitig angeforderte Zusatzinformationen sind spätestens 6 KT vorgesehen (§ 20 Abs. 5 VSVgV). Ob und wie lange die Angebotsfrist zu verlängern ist, richtet sich nach § 20 Abs. 6 VSVgV.
+Teilnahmefrist von 10 KT unterschreitet die absolute Untergrenze von 15 KT (§ 15 Abs. 2 SektVO).
+Teilnahmefrist von 10 KT unterschreitet die gesetzliche Mindestfrist von 30 KT (§ 10b EU Abs. 1 VOB/A).
+Teilnahmefrist von 10 KT unterschreitet die gesetzliche Mindestfrist von 30 KT (§ 10c EU Abs. 1 i. V. m. § 10b EU Abs. 1 VOB/A).
+Teilnahmefrist von 10 KT unterschreitet die gesetzliche Mindestfrist von 30 KT (§ 16 Abs. 2 VgV).
+Teilnahmefrist von 10 KT unterschreitet die gesetzliche Mindestfrist von 30 KT (§ 17 Abs. 2 VgV).
+Teilnahmefrist von 10 KT unterschreitet die gesetzliche Mindestfrist von 30 KT (§ 20 Abs. 2 Satz 1 i. V. m. Abs. 4 Satz 1 VSVgV).
+Teilnahmefrist von 10 KT unterschreitet die gesetzliche Mindestfrist von 30 KT (§ 27 Abs. 3 KonzVgV).
+Verhandlungen im nicht offenen Verfahren sind unzulässig (§ 11 Abs. 2 VSVgV).
+Verhandlungen sind auch im nicht offenen Verfahren grundsätzlich unstatthaft (§ 15 EU Abs. 3 VOB/A). Bei Nebenangeboten oder Angeboten aufgrund eines Leistungsprogramms kommt eine Ausnahme für unumgängliche technische Änderungen geringen Umfangs und die daraus folgenden Preisänderungen in Betracht. Im Übrigen ist nur die Aufklärung zulässig (§ 15 EU Abs. 1 VOB/A).
+Verhandlungen sind auch im nicht offenen Verfahren unzulässig (§ 16 Abs. 9 i. V. m. § 15 Abs. 5 Satz 2 VgV) — zulässig ist nur die Aufklärung.
+Verhandlungen sind bei Beschränkter Ausschreibung grundsätzlich unstatthaft (§ 15 Abs. 3 VOB/A). Bei Nebenangeboten oder Angeboten aufgrund eines Leistungsprogramms kommt eine Ausnahme für unumgängliche technische Änderungen geringen Umfangs und die daraus folgenden Preisänderungen in Betracht. Im Übrigen ist nur die Aufklärung zulässig (§ 15 Abs. 1 VOB/A).
+Verhandlungen sind bei der Beschränkten Ausschreibung nicht vorgesehen — zulässig ist nur die Aufklärung.
+Verhandlungen sind bei der Öffentlichen Ausschreibung nicht vorgesehen — zulässig ist nur die Aufklärung.
+Verhandlungen sind bei Öffentlicher Ausschreibung grundsätzlich unstatthaft (§ 15 Abs. 3 VOB/A). Bei Nebenangeboten oder Angeboten aufgrund eines Leistungsprogramms kommt eine Ausnahme für unumgängliche technische Änderungen geringen Umfangs und die daraus folgenden Preisänderungen in Betracht. Im Übrigen ist nur die Aufklärung zulässig (§ 15 Abs. 1 VOB/A).
+Verhandlungen sind im offenen Verfahren grundsätzlich unstatthaft (§ 15 EU Abs. 3 VOB/A). Bei Nebenangeboten oder Angeboten aufgrund eines Leistungsprogramms kommt eine Ausnahme für unumgängliche technische Änderungen geringen Umfangs und die daraus folgenden Preisänderungen in Betracht. Im Übrigen ist nur die Aufklärung zulässig (§ 15 EU Abs. 1 VOB/A).
+Verhandlungen sind im offenen Verfahren unzulässig (§ 15 Abs. 5 Satz 2 VgV) — zulässig ist nur die Aufklärung über Angebot oder Eignung (§ 15 Abs. 5 Satz 1 VgV).

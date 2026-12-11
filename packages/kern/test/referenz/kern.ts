@@ -7,6 +7,7 @@ export {
   calculateSchedule,
   defaultFristen,
   feiertage,
+  parseProjektDatei,
   RECHTSSTAND_DATUM,
   REGELVERSION,
 } from '../../src/api.js';

@@ -128,7 +128,13 @@ export function beschreibeMappe(input: ScheduleInput, result: ScheduleResult, er
   verbinde(warnungKopf, 1, SPALTEN, 'Warnungen', STIL.warnungKopf);
   const warnungen = uniqueWarnings(result);
   const warnzeilen = warnungen.length > 0 ? warnungen : ['Keine Warnungen.'];
-  warnzeilen.forEach((warnung, index) => verbinde(warnungKopf + index + 1, 1, SPALTEN, `• ${warnung}`, STIL.warnung));
+  warnzeilen.forEach((warnung, index) => {
+    const nr = warnungKopf + index + 1;
+    const text = `• ${warnung}`;
+    verbinde(nr, 1, SPALTEN, text, STIL.warnung);
+    // In verbundenen Zellen passt Excel die Zeilenhöhe beim Umbruch nicht an.
+    zeile(nr).hoehe = 18 * Math.ceil(text.length / 190);
+  });
 
   const hinweiszeile = warnungKopf + warnzeilen.length + 2;
   verbinde(hinweiszeile, 1, SPALTEN, exportHinweis(inhalt), STIL.hinweis);

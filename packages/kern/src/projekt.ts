@@ -7,7 +7,9 @@
  */
 
 import type {
+  BindefristArt,
   Bundesland,
+  FormularFeld,
   ProjektDatei,
   ScheduleInput,
   Verfahrensart,
@@ -27,6 +29,14 @@ export const VERGABEORDNUNGEN_LISTE: Vergabeordnung[] = [
   'uvgo',
   'vob_a_1',
 ];
+
+export const FORMULAR_FELDER: FormularFeld[] = ['teilnahmefristKT', 'angebotsfristKT', 'wartefristKT', 'bindefristTage'];
+
+export const BINDEFRIST_ARTEN: BindefristArt[] = ['tage', 'termin'];
+
+export function istDateiZahl(wert: unknown): wert is number {
+  return typeof wert === 'number' && Number.isInteger(wert) && wert >= 0 && wert <= 3650;
+}
 
 type Unbekannt = Record<string, unknown>;
 
@@ -68,7 +78,7 @@ class Pruefung {
       if (pflicht) this.fehlt(`${pfad}${feld}`);
       return undefined;
     }
-    if (typeof wert !== 'number' || !Number.isInteger(wert) || wert < 0 || wert > 3650) {
+    if (!istDateiZahl(wert)) {
       this.ungueltig(`${pfad}${feld}`, 'ganze Zahl zwischen 0 und 3650 erwartet');
       return undefined;
     }
@@ -141,6 +151,14 @@ function pruefeScheduleInput(roh: unknown, p: Pruefung): ScheduleInput | undefin
     p.boolesch(o, 'input.optionen.', 'elektronischeAbgabe');
     p.boolesch(o, 'input.optionen.', 'ortsbegehung');
     p.boolesch(o, 'input.optionen.', 'dringlichkeit');
+    for (const feld of [
+      'elektronischeBekanntmachung',
+      'besondereZugangsbedingungen',
+      'dringlichkeitTeilnahme',
+      'wartepflichtAusnahme',
+    ]) {
+      if (o[feld] !== undefined) p.boolesch(o, 'input.optionen.', feld);
+    }
     p.auswahl(o, 'input.optionen.', 'versandBieterinformation', ['elektronisch', 'postalisch'] as const);
     // Abgabe-Uhrzeit (Kern 1.8.0, optional): "HH:MM" — Altdateien ohne das
     // Feld bleiben kompatibel (Fristablauf 24:00 Uhr, bisheriger Rechenweg)
@@ -249,7 +267,11 @@ function istGueltigerZeitstempel(wert: string): boolean {
  * der UI (`new Date().toISOString()`), damit der Kern frei von Seiteneffekten
  * bleibt; Version und Rechtsstand stammen aus dem Kern.
  */
-export function erstelleProjektDatei(input: ScheduleInput, gespeichertAm: string): ProjektDatei {
+export function erstelleProjektDatei(
+  input: ScheduleInput,
+  gespeichertAm: string,
+  formular?: ProjektDatei['formular']
+): ProjektDatei {
   return {
     version: 1,
     gespeichertAm,
@@ -257,6 +279,7 @@ export function erstelleProjektDatei(input: ScheduleInput, gespeichertAm: string
     rechtsstand: RECHTSSTAND,
     rechtsstandDatum: RECHTSSTAND_DATUM,
     input,
+    ...(formular !== undefined ? { formular } : {}),
   };
 }
 
@@ -298,6 +321,26 @@ export function parseProjektDatei(json: string):
     p.datum(roh, '', 'rechtsstandDatum', false);
   }
   const input = pruefeScheduleInput(roh.input ?? undefined, p);
+  if (roh.formular !== undefined) {
+    if (!istObjekt(roh.formular)) {
+      p.ungueltig('formular', 'Objekt erwartet');
+    } else {
+      const felder = roh.formular.eigeneEingaben;
+      if (
+        felder !== undefined &&
+        (!Array.isArray(felder) ||
+          felder.length > FORMULAR_FELDER.length ||
+          felder.some((feld) => !(FORMULAR_FELDER as unknown[]).includes(feld)) ||
+          new Set(felder).size !== felder.length)
+      ) {
+        p.ungueltig('formular.eigeneEingaben', `Liste ohne Wiederholung erwartet aus: ${FORMULAR_FELDER.join(' | ')}`);
+      }
+      const art = roh.formular.bindefristArt;
+      if (art !== undefined && !(BINDEFRIST_ARTEN as unknown[]).includes(art)) {
+        p.ungueltig('formular.bindefristArt', `erwartet: ${BINDEFRIST_ARTEN.join(' | ')}`);
+      }
+    }
+  }
 
   if (p.fehler.length > 0 || input === undefined) {
     return { ok: false, fehler: p.fehler };

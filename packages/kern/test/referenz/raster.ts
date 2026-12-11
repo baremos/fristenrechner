@@ -5,6 +5,7 @@
  * die eine Vergabeordnung nicht kennt, gehören dazu: Der Rechenkern meldet sie
  * und liefert ein leeres Ergebnis.
  */
+import { parseProjektDatei } from './kern.js';
 import type {
   Bundesland,
   FristWerte,
@@ -232,6 +233,53 @@ export function referenzfaelle(): Referenzfall[] {
     });
   }
   return faelle;
+}
+
+/** Ergänzungen ab Regelversion 1.10.0. Das Grundraster bleibt auch mit älteren Kernen prüfbar. */
+export function regeloptionenFaelle(): Referenzfall[] {
+  const fall = (name: string, vergabeordnung: Vergabeordnung, verfahrensart: Verfahrensart,
+    schalter: Partial<Optionen>, eingabe: Partial<ScheduleInput> = {}): Referenzfall => ({
+    id: `${vergabeordnung}/${verfahrensart}/${name}/${eingabe.bekanntmachung ?? '2026-09-01'}/NW`,
+    input: { vergabeordnung, verfahrensart, bundesland: 'NW', bekanntmachung: '2026-09-01',
+      optionen: optionen(schalter), interneFristen: intern(), ...eingabe },
+  });
+  const altdatei = (f: Referenzfall): Referenzfall => {
+    const gelesen = parseProjektDatei(JSON.stringify({
+      version: 1, rechenkernVersion: '1.9.1',
+      rechtsstand: 'Oktober 2026', gespeichertAm: '2026-10-22T12:00:00.000Z', input: f.input,
+    }));
+    if (!gelesen.ok) throw new Error(gelesen.fehler.join(' '));
+    return { id: f.id, input: gelesen.datei.input };
+  };
+  const tnw = 'nicht_offen_mit_tnw';
+  const nullZeiten = intern({ teilnahmeBewertungAT: 0, aufforderungVersandAT: 0 });
+  return [
+    // Zugang und Ortsbesichtigung nach § 41 Abs. 2 und 3 bzw. § 20 Abs. 2 VgV.
+    fall('zugang', 'vgv', 'offen', { besondereZugangsbedingungen: true }),
+    fall('zugang-dringlich', 'vgv', 'offen', { besondereZugangsbedingungen: true, dringlichkeit: true }),
+    fall('ortsbesichtigung-dringlich', 'vgv', 'offen', { ortsbegehung: true, dringlichkeit: true }),
+    // Getrennte Dringlichkeit nach § 16 Abs. 3 und 7 VgV.
+    fall('nur-teilnahme-dringlich', 'vgv', tnw, { dringlichkeitTeilnahme: true }),
+    fall('nur-angebot-dringlich', 'vgv', tnw, { dringlichkeitTeilnahme: false, dringlichkeit: true }),
+    fall('teilnahmedringlichkeit-ohne-teilnahme', 'vgv', 'offen', { dringlichkeitTeilnahme: true }),
+    altdatei(fall('altdatei-dringlich', 'vgv', tnw, { dringlichkeit: true })),
+    // Elektronische Bekanntmachung und verfügbare Unterlagen nach § 20 Abs. 4 VSVgV.
+    fall('nur-bekanntmachung-elektronisch', 'vsvgv', tnw, { elektronischeAbgabe: false, elektronischeBekanntmachung: true }),
+    fall('nur-unterlagen-elektronisch', 'vsvgv', tnw, { elektronischeAbgabe: true, elektronischeBekanntmachung: false }),
+    fall('bekanntmachung-ohne-teilnahme', 'vsvgv', 'verhandlung_ohne_tnw', { elektronischeBekanntmachung: true }),
+    altdatei(fall('altdatei-elektronisch', 'vsvgv', tnw, { elektronischeAbgabe: true })),
+    // Ausnahme von der Informations- und Wartepflicht nach § 134 Abs. 3 Satz 1 GWB.
+    fall('ausnahme-wartepflicht', 'vgv', 'verhandlung_ohne_tnw', { wartepflichtAusnahme: true }),
+    fall('ausnahme-ohne-wirkung', 'vgv', 'offen', { wartepflichtAusnahme: true }),
+    // Aufforderung nach Ablauf der Teilnahmefrist gemäß § 16 Abs. 4 VgV.
+    fall('freitag-ohne-bearbeitungszeit', 'vgv', tnw, {}, { bekanntmachung: '2026-09-02', interneFristen: nullZeiten }),
+    fall('aufforderung-am-fristende-24-uhr', 'vgv', tnw, {}, { angebotsaufforderung: '2026-10-01', interneFristen: nullZeiten }),
+    fall('feste-aufforderung-24-uhr', 'vgv', tnw, {}, { angebotsaufforderung: '2026-10-02', interneFristen: nullZeiten }),
+    fall('feste-aufforderung-10-uhr', 'vgv', tnw, { abgabeUhrzeit: '10:00' },
+      { angebotsaufforderung: '2026-10-02', interneFristen: nullZeiten }),
+    // Vorgezogener Auskunftsversand: sechs tatsächliche Tage nach § 20 Abs. 3 VgV.
+    fall('wirksamer-auskunftsabstand', 'vgv', 'offen', {}, { fristen: { klarstellungVorAngebotKT: 5 } }),
+  ];
 }
 
 /** Optionen für die Vorschlagswerte: jede Verkürzung und Verlängerung einzeln. */

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Abweichung, farbe, schichten, kontrast, farbpaar, textSchwelle, pruefeLayout, pruefeReihenfolge, pruefeEmulation } from './regeln.mjs';
 import { Messfehler } from './fehler.mjs';
-import { pruefeKontraste, pruefeTextzuordnung, pruefeBewegung, LANGER_PROJEKTNAME, darstellungsSitzung, browserzoomGrenze, reflowSichtziele } from './darstellung.mjs';
+import { pruefeKontraste, fokusrahmenMessung, pruefeTextzuordnung, pruefeBewegung, LANGER_PROJEKTNAME, darstellungsSitzung, browserzoomGrenze, reflowSichtziele } from './darstellung.mjs';
 import { pruefeAx, pruefeFokus, pruefeLive, pruefeFehlermeldung, nativerFokus, bestaetigeAxBaum, pruefeFehlerStatus, importReaktion, pruefeImportFehler, bestaetigeLeseprobe } from './tastatur-regeln.mjs';
 import { fehlerquelle, lesefehlerQuelle } from './tastatur.mjs';
 import { teilfall, teilfaelleEntscheiden, bedienung } from './bedienung.mjs';
@@ -12,6 +12,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import * as quellen from './messquellen.mjs';
 import { inventarQuelle, sichtbarQuelle } from './bedienung.mjs';
+import { sperrpruefungQuelle, nativeSperreQuelle } from './bedienelement.mjs';
 
 const weiss=farbe('rgb(255, 255, 255)'),schwarz=farbe('rgb(0, 0, 0)');
 test('Dokumentierte Headless-Zoomgrenze wird weder durch Antwortobjekte noch durch bestandenen Reflow zum Zoom-Erfolg',async()=>{
@@ -76,6 +77,83 @@ test('Messquelle belegt Label.control, native Sperre und Rückzuordnung statt Au
   assert.equal(messen(text).selector,'#option');assert.equal(messen(text).zugeordnet,true);
   kontrolle.disabled=false;assert.equal(messen(text),null);kontrolle.disabled=true;kontrolle.labels=[];assert.equal(messen(text),null);
   label.control=null;assert.equal(messen(text),null);assert.equal(messen({closest:()=>null}),null);
+});
+test('Messquelle stuft ein Fokusziel ohne Bedienfunktion nicht als Bedienelement ein; Text und Fokusrahmen bleiben pflichtig',()=>{
+  const einstufen=new Function(`return (${quellen.einstufungQuelle})`)();
+  const element=(tag,attribute={})=>({matches:s=>s.split(',').some(t=>t==='[tabindex]'?'tabindex' in attribute
+    :t==='[tabindex]:not([tabindex="-1"])'?'tabindex' in attribute&&attribute.tabindex!=='-1':t==='a[href]'?tag==='a'&&'href' in attribute:t===tag)});
+  assert.deepEqual(einstufen(element('h2',{tabindex:'-1'})),{bedienelement:false,fokusziel:true});
+  assert.deepEqual(einstufen(element('div',{tabindex:'0'})),{bedienelement:true,fokusziel:true});
+  assert.deepEqual(einstufen(element('button',{tabindex:'-1'})),{bedienelement:true,fokusziel:true});
+  assert.deepEqual(einstufen(element('a',{href:'#'})),{bedienelement:true,fokusziel:true});
+  assert.deepEqual(einstufen(element('a')),{bedienelement:false,fokusziel:false});
+  assert.deepEqual(einstufen(element('p')),{bedienelement:false,fokusziel:false});
+  assert.ok(quellen.kontrastQuelle.includes('{bedienelement,fokusziel}=einstufung(e)'));
+  // Die Überschrift als Fokusziel: keine Konturregel, aber Text- und Fokusrahmen-Kontrast.
+  const ziel=text({selector:'#results-heading',bedienelement:false,fokus:true,aussen:[schicht()],outline:{breite:3,stil:'solid',farbe:'rgb(0, 0, 0)'}});
+  assert.deepEqual(pruefeKontraste([ziel]).befunde,[]);
+  assert.deepEqual(pruefeKontraste([ziel]).messungen.map(m=>m.art),['Text','Fokusrahmen']);
+  assert.ok(pruefeKontraste([{...ziel,outline:{...ziel.outline,farbe:'rgb(250, 250, 250)'}}]).befunde.some(m=>m.art==='Fokusrahmen'));
+  assert.ok(pruefeKontraste([{...ziel,farbe:'rgb(200, 200, 200)'}]).befunde.some(m=>m.art==='Text'));
+});
+test('Beschriftung eines nativ gesperrten Bedienelements ist ausgenommen; ohne native Sperre bleibt der Textkontrast pflichtig',()=>{
+  const knopf=text({selector:'#export-pdf',farbe:'rgb(153, 153, 156)',bedienelement:true,gesperrt:true,nativGesperrt:true,nativ:false,aussen:[schicht()],
+    rahmen:Array.from({length:4},()=>({farbe:'rgb(0, 0, 0)',breite:1,stil:'solid'}))});
+  const gesperrt=pruefeKontraste([knopf]);
+  assert.deepEqual(gesperrt.befunde,[]);assert.deepEqual(gesperrt.messungen,[]);
+  assert.deepEqual(gesperrt.ausnahmen,[{selector:'#export-pdf',grund:'Beschriftung eines nativ gesperrten Bedienelements',beleg:{selector:'#export-pdf',nativGesperrt:true}}]);
+  // Dieselben Farben an einer bedienbaren Schaltfläche sind ein Befund.
+  assert.ok(pruefeKontraste([{...knopf,gesperrt:false,nativGesperrt:false}]).befunde.some(m=>m.selector==='#export-pdf'&&m.art==='Text'));
+  // Grauer Text ohne Bedienelement oder ohne gemessene native Sperre ist keine Ausnahme,
+  // auch wenn die allgemeine Sperrprüfung wegen aria-disabled anschlägt.
+  assert.ok(pruefeKontraste([{...knopf,bedienelement:false}]).befunde.some(m=>m.art==='Text'));
+  assert.ok(pruefeKontraste([{...knopf,nativGesperrt:undefined}]).befunde.some(m=>m.art==='Text'));
+  assert.ok(pruefeKontraste([{...knopf,nativGesperrt:false}]).befunde.some(m=>m.art==='Text'));
+});
+test('Messquelle: aria-disabled ohne native Sperre nimmt keine Beschriftung aus; ein Verweis mit href und ein Element mit tabindex bleiben pflichtig',()=>{
+  const einstufen=new Function(`return (${quellen.einstufungQuelle})`)();
+  const sperre=new Function(`return (${sperrpruefungQuelle})`)(),nativeSperre=new Function(`return (${nativeSperreQuelle})`)();
+  // :disabled trifft im Browser auf Schaltflächen, Eingabefelder und fieldset mit dem Attribut disabled zu, nicht auf Verweise.
+  const NATIV=['button','input','select','textarea','fieldset'];
+  const element=(tag,attribute={})=>{const nativ=NATIV.includes(tag)&&'disabled' in attribute;return {disabled:nativ,getAttribute:n=>attribute[n]??null,
+    matches:s=>s.split(',').some(t=>t===':disabled'?nativ:t.endsWith(':disabled')?nativ&&t===tag+':disabled':t==='[tabindex]'?'tabindex' in attribute
+      :t==='[tabindex]:not([tabindex="-1"])'?'tabindex' in attribute&&attribute.tabindex!=='-1':t==='a[href]'?tag==='a'&&'href' in attribute:t===tag)};};
+  // Der Eintrag entsteht wie in der Kontrastmessung aus Einstufung, Sperrprüfung und nativer Sperre desselben Elements.
+  const messen=(tag,attribute)=>{const e=element(tag,attribute);return text({selector:tag,farbe:'rgb(153, 153, 156)',...einstufen(e),gesperrt:sperre(e),nativGesperrt:nativeSperre(e),
+    nativ:false,aussen:[schicht()],rahmen:Array.from({length:4},()=>({farbe:'rgb(0, 0, 0)',breite:1,stil:'solid'}))});};
+  for(const [tag,attribute] of [['a',{href:'#','aria-disabled':'true'}],['div',{tabindex:'0','aria-disabled':'true'}],['button',{'aria-disabled':'true'}]]) {
+    const eintrag=messen(tag,attribute);
+    assert.equal(eintrag.bedienelement,true,tag);assert.equal(eintrag.gesperrt,true,tag);assert.equal(eintrag.nativGesperrt,false,tag);
+    const k=pruefeKontraste([eintrag]);
+    assert.deepEqual(k.ausnahmen,[],tag);assert.ok(k.befunde.some(m=>m.selector===tag&&m.art==='Text'),tag);
+  }
+  const knopf=messen('button',{disabled:''});
+  assert.equal(knopf.nativGesperrt,true);
+  assert.deepEqual(pruefeKontraste([knopf]).befunde,[]);assert.equal(pruefeKontraste([knopf]).ausnahmen.length,1);
+  for(const tag of ['input','select','textarea']) assert.equal(messen(tag,{disabled:''}).nativGesperrt,true,tag);
+  // Ein Verweis kennt keine native Sperre, auch nicht mit dem Attribut disabled.
+  assert.equal(messen('a',{href:'#',disabled:''}).nativGesperrt,false);
+  // Ein gesperrtes fieldset mit tabindex ist ein Gruppencontainer: Die allgemeine Sperrprüfung schlägt an,
+  // sein eigener Hinweistext bleibt trotzdem kontrastpflichtig.
+  const gruppe=messen('fieldset',{disabled:'',tabindex:'0'});
+  assert.equal(gruppe.bedienelement,true);assert.equal(gruppe.gesperrt,true);assert.equal(gruppe.nativGesperrt,false);
+  assert.deepEqual(pruefeKontraste([gruppe]).ausnahmen,[]);assert.ok(pruefeKontraste([gruppe]).befunde.some(m=>m.selector==='fieldset'&&m.art==='Text'));
+  assert.ok(nativeSperreQuelle.includes(`'button:disabled,input:disabled,select:disabled,textarea:disabled'`)&&!nativeSperreQuelle.includes('aria-disabled')&&!nativeSperreQuelle.includes('fieldset'));
+  assert.ok(quellen.kontrastQuelle.includes(`nativeSperre=${nativeSperreQuelle}`)&&quellen.kontrastQuelle.includes('nativGesperrt:nativeSperre(e)'));
+});
+test('Gezielter Fokusfall besteht nur mit genau einem Messwert „Fokusrahmen“ für sein Ziel',()=>{
+  const ziel=text({selector:'#results-heading',bedienelement:false,fokus:true,aussen:[schicht()],outline:{breite:1,stil:'auto',farbe:'rgb(16, 16, 16)'}});
+  const messung=fokusrahmenMessung(pruefeKontraste([ziel]).messungen,'#results-heading');
+  assert.equal(messung.art,'Fokusrahmen');assert.equal(messung.schwelle,3);assert.equal(messung.status,'bestanden');
+  // Meldet die Messquelle für das Ziel keinen Fokuszustand, fehlt der Messwert: Der Teilfall ist ungültig, nicht bestanden.
+  assert.throws(()=>fokusrahmenMessung(pruefeKontraste([{...ziel,fokus:false}]).messungen,'#results-heading'),Messfehler);
+  // Der Rahmen eines anderen Elements ersetzt die Messung am Ziel nicht.
+  assert.throws(()=>fokusrahmenMessung(pruefeKontraste([{...ziel,selector:'#result-konflikte'}]).messungen,'#results-heading'),Messfehler);
+  assert.throws(()=>fokusrahmenMessung(undefined,'#results-heading'),Messfehler);
+  // Ein gemessener, aber zu schwacher Rahmen bleibt ein Befund der Kontrastprüfung.
+  const schwach=pruefeKontraste([{...ziel,outline:{...ziel.outline,farbe:'rgb(250, 250, 250)'}}]);
+  assert.equal(fokusrahmenMessung(schwach.messungen,'#results-heading').status,'nicht bestanden');
+  assert.ok(schwach.befunde.some(m=>m.selector==='#results-heading'&&m.art==='Fokusrahmen'));
 });
 test('Bedienelement braucht vollständig kontrastierende Kante oder Fläche, nicht nur eine dunkle Seite',()=>{
   const e=text({bedienelement:true,gesperrt:false,nativ:false,aussen:[schicht()],rahmen:Array.from({length:4},()=>({farbe:'rgb(0, 0, 0)',breite:1,stil:'solid'}))});

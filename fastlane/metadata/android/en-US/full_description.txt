@@ -50,4 +50,6 @@ Open source
 
 Calculation core, user interface and app are open source under the Apache-2.0 license. Source code and issue tracker: https://github.com/baremos/fristenrechner
 
+Web: https://www.baremos.de/de/vergabe/fristenrechner/
+
 Publisher: BAREMOS IT Dienstleistungs GmbH, Berlin, Germany.

@@ -38,20 +38,32 @@ import {
 } from './kalender.js';
 import {
   ALLE_VERFAHRENSARTEN,
+  angebotsfristNorm,
   defaultFristen,
+  dringlichkeitGetrennt,
+  dringlichkeitsArt,
+  dringlichkeitTeilnahme,
   mindestAngebotsfristKT,
   mindestTeilnahmefristKT,
   RECHTSSTAND,
   RECHTSSTAND_DATUM,
   REGELVERSION,
+  startterminLabel,
+  teilnahmefristNorm,
   VERGABEORDNUNGEN,
   verfahrensProfil,
   WERTE,
+  zaehltVeroeffentlichungstag,
+  zugangsVerlaengerung,
 } from './fristen.js';
 
 function fmtDE(iso: string): string {
   const [j, m, t] = iso.split('-');
   return `${t}.${m}.${j}`;
+}
+
+function tageZwischen(von: string, bis: string): number {
+  return Math.round((Date.parse(`${bis}T00:00:00Z`) - Date.parse(`${von}T00:00:00Z`)) / 86_400_000);
 }
 
 const PHASEN_LABELS: Record<Meilenstein['phase'], string> = {
@@ -162,6 +174,10 @@ function berechne(input: ScheduleInput): ScheduleResult {
     return wert;
   }
 
+  const ausnahmeGewaehlt = optionen.wartepflichtAusnahme === true;
+  const wartepflichtEntfaellt = ausnahmeGewaehlt && voProfil.wartepflicht && profil.wartepflichtAusnahme === true;
+  const wartefristGeplant = voProfil.wartepflicht && !wartepflichtEntfaellt;
+
   const defaults = defaultFristen(vergabeordnung, input.verfahrensart, optionen);
   const f = input.fristen ?? {};
   const eff = {
@@ -177,9 +193,10 @@ function berechne(input: ScheduleInput): ScheduleResult {
         ? undefined
         : ganz(f.bewerberfragenVorTeilnahmeKT, defaults.bewerberfragenVorTeilnahmeKT, 'Bewerberfragen-Frist'),
     klarstellungVorAngebotKT: ganz(f.klarstellungVorAngebotKT, defaults.klarstellungVorAngebotKT, 'Klarstellungs-Frist'),
-    // undefined ⇒ keine Wartepflicht (Unterschwelle, seit Kern 1.6.0)
     wartefristKT:
-      defaults.wartefristKT === undefined ? undefined : ganz(f.wartefristKT, defaults.wartefristKT, 'Wartefrist'),
+      defaults.wartefristKT === undefined || !wartefristGeplant
+        ? undefined
+        : ganz(f.wartefristKT, defaults.wartefristKT, 'Wartefrist'),
     optimiertesAngebotKT:
       f.optimiertesAngebotKT !== undefined
         ? ganz(f.optimiertesAngebotKT, WERTE.optimiertesAngebotKT, 'Frist optimierte Angebote')
@@ -198,8 +215,7 @@ function berechne(input: ScheduleInput): ScheduleResult {
     internerZuschlagAT: ganz(iF.internerZuschlagAT, 0, 'interner Zuschlag'),
     teststellungAuswertungAT: ganz(iF.teststellungAuswertungAT, 0, 'Auswertung der Teststellung'),
     teilnahmeBewertungAT: ganz(iF.teilnahmeBewertungAT, ganz(iF.bewertungAT, 0, 'Bewertungszeitraum'), 'Bewertung der Teilnahmeanträge'),
-    // Default 0 = Versand am Tag der internen Zuschlagsentscheidung.
-    infoVersandAT: ganz(iF.infoVersandAT, 0, 'Versand der Bieterinformation'),
+    infoVersandAT: wartefristGeplant ? ganz(iF.infoVersandAT, 0, 'Versand der Bieterinformation') : 0,
     // Bewertung vor Präsentation/Verhandlungsrunde; Default: bewertungAT.
     zwischenbewertungAT: ganz(iF.zwischenbewertungAT, ganz(iF.bewertungAT, 0, 'Bewertungszeitraum'), 'Zwischenbewertung'),
     // Seit Kern 1.9.0: Versand einer Aufforderung standardmäßig 1 AT nach dem
@@ -233,10 +249,10 @@ function berechne(input: ScheduleInput): ScheduleResult {
    * Frist läuft erst mit dem letzten Fristtag um 24:00 Uhr ab — ein
    * Schlusstermin z. B. um 10:00 Uhr desselben Tages würde sie verkürzen.
    */
-  function ktTermin(start: string, kt: number): { datum: string; rechenweg: string } {
+  function ktTermin(start: string, kt: number, ersterTag = 'Tag nach der Absendung'): { datum: string; rechenweg: string } {
     const rechnerisch = addTage(start, kt);
     const fristende = aufArbeitstagVerschieben(rechnerisch, land);
-    let rechenweg = `${kt} Kalendertage ab ${fmtDE(start)} (Tag nach der Absendung zählt als Tag 1) → ${fmtDE(rechnerisch)}`;
+    let rechenweg = `${kt} Kalendertage ab ${fmtDE(start)} (${ersterTag} zählt als Tag 1) → ${fmtDE(rechnerisch)}`;
     if (fristende !== rechnerisch) {
       rechenweg += `; Sa/So/Feiertag → nächster Arbeitstag ${fmtDE(fristende)} (${verschiebungsNorm})`;
     }
@@ -263,7 +279,7 @@ function berechne(input: ScheduleInput): ScheduleResult {
       const t = atTermin(start, at);
       return { datum: t.datum, rechenweg: `${t.rechenweg} (Versand ${at} AT nach ${bezug})` };
     }
-    return { datum: start, rechenweg: `Versand am Tag ${bezug} (${fmtDE(start)})` };
+    return { datum: start, rechenweg: `Versand am selben Tag (${fmtDE(start)}), 0 AT nach ${bezug}` };
   }
 
   /**
@@ -283,12 +299,11 @@ function berechne(input: ScheduleInput): ScheduleResult {
   // --- Start & ggf. Teilnahmewettbewerb --------------------------------------
 
   const startphase = profil.zweistufig ? 'teilnahmewettbewerb' : 'einholung';
+  const mitVeroeffentlichungstag = zaehltVeroeffentlichungstag(voProfil, profil);
+  const ersterTagAbStart = mitVeroeffentlichungstag ? 'Tag nach dem maßgeblichen Starttermin' : undefined;
   const bekanntmachung = merken({
     id: 'bekanntmachung',
-    label:
-      profil.startAufforderung === true
-        ? 'Absendung der Aufforderung zur Angebotsabgabe'
-        : 'Absendung der Auftragsbekanntmachung',
+    label: startterminLabel(voProfil, profil, 'plan'),
     phase: startphase,
     datum: input.bekanntmachung,
     fristTyp: 'eingabe',
@@ -300,18 +315,16 @@ function berechne(input: ScheduleInput): ScheduleResult {
   let angebotsstart = bekanntmachung; // Auslöser der Angebotsfrist
 
   if (profil.zweistufig && profil.teilnahmefrist && eff.teilnahmefristKT !== undefined) {
-    const t = ktTermin(bekanntmachung.datum, eff.teilnahmefristKT);
+    const t = ktTermin(bekanntmachung.datum, eff.teilnahmefristKT, ersterTagAbStart);
     const tWarn: string[] = [...abgabetagHinweis(t.datum)];
     const tp = profil.teilnahmefrist;
-    const tNorm = (optionen.dringlichkeit && tp.dringlichkeitKT !== undefined ? tp.normDringlichkeit : undefined) ?? tp.norm;
+    const tNorm = teilnahmefristNorm(tp, optionen, eff.teilnahmefristKT, voProfil);
     const minT = mindestTeilnahmefristKT(vergabeordnung, input.verfahrensart, optionen);
     if (minT !== undefined && eff.teilnahmefristKT < minT) {
       if (tp.absolutMinKT !== undefined && eff.teilnahmefristKT >= tp.absolutMinKT) {
-        // SektVO-Staffel: „in der Regel mindestens 30, keinesfalls weniger
-        // als 15 Tage" — Werte dazwischen nur im begründeten Ausnahmefall
         tWarn.push(
-          `Teilnahmefrist von ${eff.teilnahmefristKT} KT unterschreitet die Regelfrist von ${minT} KT (${tNorm}) — ` +
-            `zulässig nur im begründeten Ausnahmefall, keinesfalls weniger als ${tp.absolutMinKT} KT.`
+          `Teilnahmefrist von ${eff.teilnahmefristKT} KT: ${tNorm} nennt mindestens ${minT} KT und als absolute ` +
+            `Untergrenze ${tp.absolutMinKT} KT. Eine kürzere Teilnahmefrist als ${minT} KT ist gesondert zu prüfen.`
         );
       } else if (tp.absolutMinKT !== undefined) {
         tWarn.push(
@@ -360,21 +373,22 @@ function berechne(input: ScheduleInput): ScheduleResult {
       });
     }
 
-    // Frühestmöglicher fester Aufforderungstermin = Ablauf der Teilnahmefrist
-    // (min-Attribut der UI; gleichtägiger Versand zulässig) — Kern 1.7.0
-    fruehesteStarts.angebotsaufforderung = teilnahmeEnde.datum;
+    // Die Auswahl setzt die Prüfung der Anträge voraus (§ 16 Abs. 4 Satz 1, § 17 Abs. 4 Satz 1 VgV).
+    const fruehesteAufforderung = abgabeUhrzeit === undefined ? addTage(teilnahmeEnde.datum, 1) : teilnahmeEnde.datum;
+    fruehesteStarts.angebotsaufforderung = fruehesteAufforderung;
     const aufforderungsWunsch = input.angebotsaufforderung;
     if (aufforderungsWunsch !== undefined && istGueltigesISODate(aufforderungsWunsch)) {
-      // Fester Termin: ersetzt die Berechnung aus teilnahmeBewertungAT;
-      // zu früh ⇒ harter Startkonflikt (Muster seit Kern 1.4.0)
-      if (aufforderungsWunsch < teilnahmeEnde.datum) {
+      if (aufforderungsWunsch < fruehesteAufforderung) {
         konflikte.push({
           option: 'angebotsaufforderung',
           gewaehlt: aufforderungsWunsch,
-          fruehestens: teilnahmeEnde.datum,
+          fruehestens: fruehesteAufforderung,
           text:
-            `Der gewählte Termin der Aufforderung zur Angebotsabgabe (${fmtDE(aufforderungsWunsch)}) liegt vor dem ` +
-            `Ablauf der Teilnahmefrist (${fmtDE(teilnahmeEnde.datum)}) — frühestmöglich ist der ${fmtDE(teilnahmeEnde.datum)}.`,
+            aufforderungsWunsch < teilnahmeEnde.datum
+              ? `Der gewählte Termin der Aufforderung zur Angebotsabgabe (${fmtDE(aufforderungsWunsch)}) liegt vor dem ` +
+                `Ablauf der Teilnahmefrist (${fmtDE(teilnahmeEnde.datum)}) — frühestmöglich ist der ${fmtDE(fruehesteAufforderung)}.`
+              : `Der gewählte Termin der Aufforderung zur Angebotsabgabe (${fmtDE(aufforderungsWunsch)}) fällt auf den ` +
+                `letzten Tag der Teilnahmefrist, die erst um 24:00 Uhr endet — frühestmöglich ist der ${fmtDE(fruehesteAufforderung)}.`,
         });
       }
       angebotsstart = merken({
@@ -406,10 +420,23 @@ function berechne(input: ScheduleInput): ScheduleResult {
         datum: bew.datum,
         fristTyp: 'intern',
         abhaengigVon: ['teilnahmefrist_ende'],
-        rechenweg: `${bew.rechenweg} (interne Bearbeitungszeit)`,
+        rechenweg:
+          `${bew.rechenweg} (interne Bearbeitungszeit` +
+          (abgabeUhrzeit === undefined && bew.datum === teilnahmeEnde.datum
+            ? '; die Teilnahmefrist endet erst um 24:00 Uhr dieses Tages)'
+            : ')'),
         warnungen: [],
       });
-      const auff = versandTermin(bewertungTeilnahme.datum, intern.aufforderungVersandAT, 'dem Ende der Bewertung der Teilnahmeanträge');
+      let auff = versandTermin(bewertungTeilnahme.datum, intern.aufforderungVersandAT, 'dem Ende der Bewertung der Teilnahmeanträge');
+      if (abgabeUhrzeit === undefined && auff.datum <= teilnahmeEnde.datum) {
+        const folgetag = aufArbeitstagVerschieben(addTage(teilnahmeEnde.datum, 1), land);
+        auff = {
+          datum: folgetag,
+          rechenweg:
+            `Bewertung und Versand je 0 AT ergäben den ${fmtDE(teilnahmeEnde.datum)}; die Teilnahmefrist endet erst um ` +
+            `24:00 Uhr dieses Tages → Versand am folgenden Arbeitstag ${fmtDE(folgetag)}`,
+        };
+      }
       angebotsstart = merken({
         id: 'angebotsaufforderung',
         label: 'Versand der Aufforderung zur Angebotsabgabe',
@@ -433,17 +460,20 @@ function berechne(input: ScheduleInput): ScheduleResult {
   // 0 KT = Runde bewusst entfernt
   const hatRunden = (eff.optimiertesAngebotKT ?? 0) > 0 || (eff.finalesAngebotKT ?? 0) > 0;
 
-  const a = ktTermin(angebotsstart.datum, eff.angebotsfristKT);
+  const a = ktTermin(
+    angebotsstart.datum,
+    eff.angebotsfristKT,
+    angebotsstart.id === bekanntmachung.id ? ersterTagAbStart : undefined
+  );
   const aWarn: string[] = [...abgabetagHinweis(a.datum)];
+  const zugang = zugangsVerlaengerung(vergabeordnung, input.verfahrensart, optionen);
   const minA = mindestAngebotsfristKT(vergabeordnung, input.verfahrensart, optionen);
   const ap = profil.angebotsfrist;
+  const normMindest =
+    zugang !== undefined && ap.normMindest !== undefined ? `${ap.normMindest}, ${zugang.norm}` : ap.normMindest;
   if (minA !== undefined && eff.angebotsfristKT < minA) {
-    // Praxis-Profile mit gesetzlicher Untergrenze (SektVO) tragen die Norm in
-    // normMindest; gesetzliche Profile in norm/normDringlichkeit
-    const norm =
-      ap.typ === 'gesetzlich'
-        ? (optionen.dringlichkeit && ap.normDringlichkeit ? ap.normDringlichkeit : ap.norm)
-        : ap.normMindest;
+    // § 15 Abs. 3 Satz 3 SektVO setzt bei fehlender Einigung eine Untergrenze.
+    const norm = ap.typ === 'gesetzlich' ? angebotsfristNorm(ap, optionen, eff.angebotsfristKT, zugang) : normMindest;
     let text: string;
     if (ap.einvernehmenMinKT === 0) {
       // SektVO-Muster (§ 15 Abs. 3): die Mindestfrist gilt nur OHNE
@@ -456,18 +486,36 @@ function berechne(input: ScheduleInput): ScheduleResult {
         '.';
     } else {
       text = `Angebotsfrist von ${eff.angebotsfristKT} KT unterschreitet die gesetzliche Mindestfrist von ${minA} KT (${norm}).`;
-      if (
-        !optionen.dringlichkeit &&
-        ap.einvernehmenMinKT !== undefined &&
-        eff.angebotsfristKT >= ap.einvernehmenMinKT
-      ) {
-        const details = [ap.normEinvernehmen, `Untergrenze ${ap.einvernehmenMinKT} KT`, ap.einvernehmenZusatz]
-          .filter(Boolean)
-          .join('; ');
-        text += ` Zulässig nur bei einvernehmlicher Festlegung mit allen Bewerbern (${details}).`;
+      if (ap.einvernehmenHinweis !== undefined) {
+        const dringlich = optionen.dringlichkeit && ap.normDringlichkeit !== undefined;
+        text =
+          `Angebotsfrist von ${eff.angebotsfristKT} KT liegt unter der ${dringlich ? '' : 'regulären '}Mindestfrist von ` +
+          `${minA} KT (${norm}). ${ap.einvernehmenHinweis}`;
+        if (zugang !== undefined && ap.einvernehmenOhneEinigungKT !== undefined) {
+          text +=
+            ` Mit der Verlängerung wegen besonderer Zugangsbedingungen (${zugang.norm}) sind es ohne einvernehmliche ` +
+            `Festlegung mindestens ${ap.einvernehmenOhneEinigungKT + zugang.kt} Tage; eine Ausnahme für ` +
+            'einvernehmlich festgelegte Fristen nennt die Vorschrift nicht.';
+        }
       }
     }
     aWarn.push(text);
+  }
+  const ortsRegel = voProfil.ortsbesichtigung;
+  if (optionen.ortsbegehung === true && ortsRegel?.laengerAlsMindestfrist === true && minA !== undefined) {
+    const mindestTermin = ktTermin(
+      angebotsstart.datum,
+      minA,
+      angebotsstart.id === bekanntmachung.id ? ersterTagAbStart : undefined
+    ).datum;
+    if (a.datum <= mindestTermin) {
+      aWarn.push(
+        `Ortsbesichtigung erforderlich: Die Angebotsfrist von ${eff.angebotsfristKT} KT endet am ${fmtDE(a.datum)} und ` +
+          `damit nicht später als die Mindestfrist von ${minA} KT (${fmtDE(mindestTermin)}). ${ortsRegel.norm} verlangt ` +
+          'längere Fristen als die Mindestfristen, wenn Angebote nur nach einer Ortsbesichtigung oder Einsichtnahme in ' +
+          'nicht übersandte Unterlagen erstellt werden können.'
+      );
+    }
   }
   const angebotsabgabe = merken({
     id: 'angebotsabgabe',
@@ -478,19 +526,15 @@ function berechne(input: ScheduleInput): ScheduleResult {
     datum: a.datum,
     fristTyp: ap.typ,
     abhaengigVon: [angebotsstart.id],
-    rechtsgrundlage: ap.typ === 'gesetzlich'
-      ? (optionen.dringlichkeit && ap.normDringlichkeit ? ap.normDringlichkeit : ap.norm)
-      : undefined,
+    rechtsgrundlage: angebotsfristNorm(ap, optionen, eff.angebotsfristKT, zugang),
     rechenweg:
       ap.typ === 'praxis'
         ? `${a.rechenweg} (Praxiswert${
-            ap.mindestKT !== undefined
+            minA !== undefined
               ? ap.einvernehmenMinKT === 0
-                // SektVO-Muster: das Minimum gilt nur ohne einvernehmliche
-                // Festlegung — nicht auf feste Untergrenzen wie § 10 Abs. 1
-                // VOB/A übertragen
-                ? `; ohne einvernehmliche Festlegung mindestens ${ap.mindestKT} KT, ${ap.normMindest}`
-                : `; gesetzliches Minimum ${ap.mindestKT} KT, ${ap.normMindest}`
+                // § 15 Abs. 3 Satz 3 SektVO regelt die Frist ohne Einvernehmen.
+                ? `; ohne einvernehmliche Festlegung mindestens ${minA} KT, ${normMindest}`
+                : `; gesetzliches Minimum ${minA} KT, ${normMindest}`
               : ', keine gesetzliche Mindestfrist'
           })`
         : a.rechenweg,
@@ -541,10 +585,25 @@ function berechne(input: ScheduleInput): ScheduleResult {
             ks.mindestDringlichKT !== undefined
           ? ks.mindestDringlichKT
           : ks.mindestKT;
-  if (ksMin !== undefined && ks !== undefined && eff.klarstellungVorAngebotKT < ksMin) {
+  const ksAbstand = tageZwischen(ksDatum, angebotsabgabe.datum);
+  const ksNorm = profil.klarstellungNormen?.norm ?? ks?.norm;
+  const ksNormVerlaengerung =
+    profil.klarstellungNormen !== undefined ? profil.klarstellungNormen.normVerlaengerung : ks?.normVerlaengerung;
+  const ksVorbehalt =
+    optionen.besondereZugangsbedingungen === true && voProfil.zugangsbedingungen !== undefined
+      ? ks?.zugangVorbehalt
+      : undefined;
+  if (ksMin !== undefined && ks !== undefined && ksAbstand < ksMin) {
     ksWarn.push(
-      `Letzte Auskünfte nur ${eff.klarstellungVorAngebotKT} KT vor Ablauf der Angebotsfrist — ` +
-        `${ks.norm} verlangt spätestens ${ksMin} KT; andernfalls ist die Angebotsfrist zu verlängern.`
+      `Geplanter Versand der letzten Auskünfte am ${fmtDE(ksDatum)}, ${ksAbstand} KT vor Ablauf der Angebotsfrist. ` +
+        `Für rechtzeitig angeforderte Zusatzinformationen sind spätestens ${ksMin} KT vorgesehen (${ksNorm}). ` +
+        (ksNormVerlaengerung !== undefined
+          ? `Ob und wie lange die Angebotsfrist zu verlängern ist, richtet sich nach ${ksNormVerlaengerung}.`
+          : 'Die Folgen für die Angebotsfrist sind gesondert zu prüfen.') +
+        (optionen.dringlichkeit === true && profil.klarstellungNormen?.hinweisDringlich !== undefined
+          ? ` ${profil.klarstellungNormen.hinweisDringlich}`
+          : '') +
+        (ksVorbehalt !== undefined ? ` ${ksVorbehalt}.` : '')
     );
   }
   merken({
@@ -556,10 +615,16 @@ function berechne(input: ScheduleInput): ScheduleResult {
     abhaengigVon: ['angebotsabgabe'],
     rechenweg:
       `${eff.klarstellungVorAngebotKT} Kalendertage vor Ablauf der Angebotsfrist → ${fmtDE(ksRechnerisch)}` +
-      (ksDatum !== ksRechnerisch ? `; kein Arbeitstag → vorheriger Arbeitstag ${fmtDE(ksDatum)}` : '') +
+      (ksDatum !== ksRechnerisch
+        ? `; kein Arbeitstag → vorheriger Arbeitstag ${fmtDE(ksDatum)}, ${ksAbstand} Kalendertage vor Ablauf der Angebotsfrist`
+        : '') +
       (ksMin !== undefined && ks !== undefined
-        ? ` (Praxiswert; gesetzliches Minimum ${ksMin} KT, ${ks.norm})`
-        : ' (Praxiswert; kein gesetzliches Minimum)'),
+        ? ` (Praxiswert; gesetzliches Minimum ${ksMin} KT, ${ksNorm}${
+            ksVorbehalt !== undefined ? `; ${ksVorbehalt.charAt(0).toLowerCase()}${ksVorbehalt.slice(1)}` : ''
+          })`
+        : profil.klarstellung?.ohneZahl !== undefined
+          ? ` (Praxiswert; ${profil.klarstellung.ohneZahl})`
+          : ' (Praxiswert; kein gesetzliches Minimum)'),
     warnungen: ksWarn,
   });
 
@@ -1050,8 +1115,41 @@ function berechne(input: ScheduleInput): ScheduleResult {
     warnungen: [],
   });
 
+  if (ausnahmeGewaehlt && voProfil.wartepflicht && !wartepflichtEntfaellt) {
+    warnungen.push(
+      'Die Ausnahme von der Informations- und Wartepflicht (§ 134 Abs. 3 Satz 1 GWB) ist im Rechner für diese ' +
+        'Verfahrensart nicht vorgesehen — die Wartefrist bleibt eingeplant.'
+    );
+  }
+
   let zuschlag: Meilenstein;
-  if (voProfil.wartepflicht && eff.wartefristKT !== undefined) {
+  if (wartepflichtEntfaellt) {
+    const nachAbgabe =
+      abgabeUhrzeit === undefined ? aufArbeitstagVerschieben(addTage(letzteAbgabe.datum, 1), land) : letzteAbgabe.datum;
+    const verschoben = internerZuschlag.datum < nachAbgabe;
+    zuschlag = merken({
+      id: 'zuschlag',
+      label: 'Frühestmöglicher Zuschlag (Vertragsschluss)',
+      phase: 'zuschlag',
+      datum: verschoben ? nachAbgabe : internerZuschlag.datum,
+      fristTyp: 'intern',
+      abhaengigVon: verschoben ? ['interner_zuschlag', letzteAbgabe.id] : ['interner_zuschlag'],
+      rechenweg:
+        (verschoben
+          ? `Die Angebotsfrist endet erst um 24:00 Uhr des ${fmtDE(letzteAbgabe.datum)} → frühestens am folgenden ` +
+            `Arbeitstag ${fmtDE(nachAbgabe)}`
+          : 'Am Tag der internen Zuschlagsentscheidung möglich') +
+        ' — gewählte Ausnahme: Die Informations- und Wartepflicht entfällt nach § 134 Abs. 3 Satz 1 GWB.',
+      warnungen: [],
+    });
+    warnungen.push(
+      'Ausnahme von der Informations- und Wartepflicht gewählt: Der Plan enthält keine Bieterinformation und keine ' +
+        'Wartefrist. § 134 Abs. 3 Satz 1 GWB lässt die Pflicht entfallen, wenn das Verhandlungsverfahren ohne ' +
+        'Teilnahmewettbewerb wegen besonderer Dringlichkeit gerechtfertigt ist (Nr. 1) oder eine Leistung bei der ' +
+        'Nutzung einer Rahmenvereinbarung oder eines dynamischen Beschaffungssystems vergeben werden soll (Nr. 2). ' +
+        'Ob die Voraussetzungen vorliegen, prüft die Vergabestelle.'
+    );
+  } else if (voProfil.wartepflicht && eff.wartefristKT !== undefined) {
     const info =
       intern.infoVersandAT > 0
         ? atTermin(internerZuschlag.datum, intern.infoVersandAT)
@@ -1068,15 +1166,23 @@ function berechne(input: ScheduleInput): ScheduleResult {
       abhaengigVon: ['interner_zuschlag'],
       rechenweg:
         `${info.rechenweg}${intern.infoVersandAT > 0 ? ' (interne Bearbeitungszeit)' : ''} — ` +
-        'Versand in Textform an alle betroffenen Bieter/Bewerber (§ 134 Abs. 1 GWB)',
+        'unverzüglicher Versand in Textform an die betroffenen Bieter und an Bewerber, die über die Ablehnung ' +
+        'ihrer Bewerbung noch nicht informiert wurden (§ 134 Abs. 1 GWB)' +
+        (intern.infoVersandAT > 0
+          ? '; zusätzliche Bearbeitungszeit nur einplanen, soweit sie mit dem unverzüglichen Versand vereinbar ist'
+          : ''),
       warnungen: [],
     });
 
     const wartefristNorm = WERTE.wartefrist[optionen.versandBieterinformation === 'postalisch' ? 'postalisch' : 'elektronisch'];
     const wfWarn: string[] = [];
-    if (eff.wartefristKT < wartefristNorm.wert) {
+    const wartefristZuKurz = eff.wartefristKT < wartefristNorm.wert;
+    if (wartefristZuKurz) {
+      const gesetzlichesEnde = addTage(bieterinformation.datum, wartefristNorm.wert);
       wfWarn.push(
-        `Wartefrist von ${eff.wartefristKT} KT unterschreitet die gesetzliche Frist von ${wartefristNorm.wert} KT (${wartefristNorm.norm}).`
+        `Die eingegebene Wartefrist von ${eff.wartefristKT} KT unterschreitet die gesetzliche Frist von ${wartefristNorm.wert} KT (${wartefristNorm.norm}). ` +
+          `Der ${wartefristNorm.wert}. Kalendertag nach dem geplanten Versand der Bieterinformation ist der ${fmtDE(gesetzlichesEnde)}. ` +
+          'Die Folgen eines Verstoßes gegen § 134 GWB regelt § 135 Abs. 1 Nr. 1 GWB.'
       );
     }
     // Vorsorgliche Auslegung: Fällt das Wartefrist-Ende auf Sa/So/Feiertag, wird
@@ -1088,18 +1194,22 @@ function berechne(input: ScheduleInput): ScheduleResult {
     const wfEnde = aufArbeitstagVerschieben(wfRechnerisch, land);
     const wartefristEnde = merken({
       id: 'wartefrist_ende',
-      label: 'Ablauf der Wartefrist (§ 134 Abs. 2 GWB)',
+      label: wartefristZuKurz
+        ? 'Ende der eingegebenen Wartefrist'
+        : 'Ablauf der Wartefrist (§ 134 Abs. 2 GWB)',
       phase: 'zuschlag',
       datum: wfEnde,
-      fristTyp: 'gesetzlich',
+      fristTyp: wartefristZuKurz ? 'eingabe' : 'gesetzlich',
       abhaengigVon: ['bieterinformation'],
-      rechtsgrundlage: wartefristNorm.norm,
-      rechenweg:
-        `${eff.wartefristKT} Kalendertage; die Frist beginnt am Tag nach der Absendung (§ 134 Abs. 2 Satz 3 GWB) → ${fmtDE(wfRechnerisch)}` +
-        (wfEnde !== wfRechnerisch
-          ? `; Sa/So/Feiertag → vorsorglich auf den nächsten Arbeitstag ${fmtDE(wfEnde)} verlängert ` +
-            '(entsprechend Art. 3 Abs. 4 VO (EWG) 1182/71)'
-          : '. Stillhaltefrist (§ 134 Abs. 2 GWB)'),
+      rechtsgrundlage: wartefristZuKurz ? undefined : wartefristNorm.norm,
+      rechenweg: wartefristZuKurz
+        ? `Ende nach eingegebener Dauer: ${eff.wartefristKT} ${eff.wartefristKT === 1 ? 'Kalendertag' : 'Kalendertage'}, gezählt ab dem Tag nach der Absendung → ${fmtDE(wfRechnerisch)}` +
+          (wfEnde !== wfRechnerisch ? `; Sa/So/Feiertag → auf den nächsten Arbeitstag ${fmtDE(wfEnde)} gelegt` : '')
+        : `${eff.wartefristKT} Kalendertage; die Frist beginnt am Tag nach der Absendung (§ 134 Abs. 2 Satz 3 GWB) → ${fmtDE(wfRechnerisch)}` +
+          (wfEnde !== wfRechnerisch
+            ? `; Sa/So/Feiertag → vorsorglich auf den nächsten Arbeitstag ${fmtDE(wfEnde)} verlängert ` +
+              '(entsprechend Art. 3 Abs. 4 VO (EWG) 1182/71)'
+            : '. Stillhaltefrist (§ 134 Abs. 2 GWB)'),
       warnungen: wfWarn,
     });
 
@@ -1107,14 +1217,18 @@ function berechne(input: ScheduleInput): ScheduleResult {
     const zuschlagDatum = aufArbeitstagVerschieben(zuschlagRechnerisch, land);
     zuschlag = merken({
       id: 'zuschlag',
-      label: 'Frühestmöglicher Zuschlag (Vertragsschluss)',
+      label: wartefristZuKurz
+        ? 'Geplanter Zuschlag nach eingegebener Wartefrist'
+        : 'Frühestmöglicher Zuschlag (Vertragsschluss)',
       phase: 'zuschlag',
       datum: zuschlagDatum,
-      fristTyp: 'gesetzlich',
+      fristTyp: wartefristZuKurz ? 'eingabe' : 'gesetzlich',
       abhaengigVon: ['wartefrist_ende'],
-      rechtsgrundlage: '§ 134 Abs. 2 GWB',
+      rechtsgrundlage: wartefristZuKurz ? undefined : '§ 134 Abs. 2 GWB',
       rechenweg:
-        `Frühestens am Tag nach Ablauf der Wartefrist (${fmtDE(zuschlagRechnerisch)})` +
+        (wartefristZuKurz
+          ? `Am Tag nach dem Ende der eingegebenen Wartefrist (${fmtDE(zuschlagRechnerisch)})`
+          : `Frühestens am Tag nach Ablauf der Wartefrist (${fmtDE(zuschlagRechnerisch)})`) +
         (zuschlagDatum !== zuschlagRechnerisch ? `; auf den nächsten Arbeitstag gelegt → ${fmtDE(zuschlagDatum)}` : ''),
       warnungen: [],
     });
@@ -1167,8 +1281,8 @@ function berechne(input: ScheduleInput): ScheduleResult {
       const bWarn: string[] = [];
       if (zuschlag.datum > datum) {
         const text =
-          `Der frühestmögliche Zuschlag (${fmtDE(zuschlag.datum)}) liegt nach Ablauf der Bindefrist (${fmtDE(datum)}) — ` +
-          'Bindefrist verlängern oder Verfahrenszeiten straffen.';
+          `Der geplante Zuschlag (${fmtDE(zuschlag.datum)}) liegt nach dem Ende der Bindefrist (${fmtDE(datum)}). ` +
+          'Fristen und weiteres Vorgehen prüfen.';
         bWarn.push(text);
         warnungen.push(text);
       }
@@ -1187,17 +1301,63 @@ function berechne(input: ScheduleInput): ScheduleResult {
 
   // --- Globale Hinweise, Sortierung, Phasenblöcke ----------------------------
 
-  warnungen.push(...voProfil.hinweise, ...profil.hinweise);
-  if (optionen.dringlichkeit) {
-    // Nur EINER der beiden Hinweise — der generische Verkürzungs-Hinweis
-    // wäre bei Ordnungen ohne Dringlichkeitsfristen (UVgO, KonzVgV, SektVO
-    // zweistufig, Freihändige Vergabe) widersprüchlich
-    const hatDringlichkeitsfristen =
-      profil.angebotsfrist.dringlichkeitKT !== undefined ||
-      profil.teilnahmefrist?.dringlichkeitKT !== undefined;
-    if (hatDringlichkeitsfristen) {
+  warnungen.push(...voProfil.hinweise);
+  if (mitVeroeffentlichungstag && voProfil.spaetererVeroeffentlichungstag !== undefined) {
+    warnungen.push(voProfil.spaetererVeroeffentlichungstag);
+  }
+  warnungen.push(...profil.hinweise);
+  if (optionen.besondereZugangsbedingungen === true && voProfil.zugangsbedingungen !== undefined) {
+    const regel = voProfil.zugangsbedingungen;
+    warnungen.push(
+      zugang !== undefined
+        ? 'Besondere Zugangsbedingungen für die Vergabeunterlagen: ' +
+            (minA !== undefined ? 'Fristvorschlag und Mindestfrist enthalten' : 'Der Fristvorschlag enthält') +
+            ` die Verlängerung um ${regel.verlaengerungKT} KT (${regel.norm}). ${regel.ausnahmen}`
+        : 'Besondere Zugangsbedingungen für die Vergabeunterlagen: Bei hinreichend begründeter Dringlichkeit ' +
+            `(${ap.normDringlichkeit}) verlängert sich die Angebotsfrist nicht (${regel.norm}).`
+    );
+  }
+  if (optionen.ortsbegehung === true && ap.ortsbegehungKT > 0) {
+    warnungen.push(
+      `Ortsbesichtigung: Der Fristvorschlag enthält ${ap.ortsbegehungKT} zusätzliche Kalendertage als Praxiswert` +
+        (optionen.dringlichkeit === true ? ', auch bei Dringlichkeit' : '') +
+        '. Welche Zeit die Besichtigung oder Einsichtnahme erfordert, ist im Einzelfall zu bemessen' +
+        (voProfil.ortsbesichtigung !== undefined && profil.ortsbesichtigungOhneFundstelle !== true
+          ? ` (${voProfil.ortsbesichtigung.norm}).`
+          : '.')
+    );
+  }
+  const getrennt = dringlichkeitGetrennt(voProfil, profil);
+  const dringlichT = getrennt && dringlichkeitTeilnahme(voProfil, optionen);
+  const dringlichA = optionen.dringlichkeit === true;
+  if (getrennt && dringlichT && !dringlichA) {
+    warnungen.push(
+      `Dringlichkeit bei der Teilnahmefrist: Die verkürzte Mindestfrist (${profil.teilnahmefrist?.normDringlichkeit}) ` +
+        'setzt eine hinreichend begründete Dringlichkeit voraus — Begründung im Vergabevermerk dokumentieren. Für die ' +
+        'Angebotsfrist gilt die reguläre Mindestfrist.'
+    );
+  } else if (getrennt && dringlichA && !dringlichT) {
+    warnungen.push(
+      `Dringlichkeit bei der Angebotsfrist: Die verkürzte Mindestfrist (${ap.normDringlichkeit}) setzt eine ` +
+        'hinreichend begründete Dringlichkeit voraus — Begründung im Vergabevermerk dokumentieren. Für die ' +
+        'Teilnahmefrist gilt die reguläre Mindestfrist.'
+    );
+  } else if (dringlichA) {
+    const art = dringlichkeitsArt(profil);
+    const da = profil.angebotsfrist;
+    if (art === 'gesetzlich') {
       warnungen.push(
-        'Beschleunigtes Verfahren: Die verkürzten Fristen setzen eine hinreichend begründete Dringlichkeit voraus — Begründung im Vergabevermerk dokumentieren.'
+        'Beschleunigtes Verfahren: Die verkürzten Fristen setzen eine hinreichend begründete Dringlichkeit voraus — Begründung im Vergabevermerk dokumentieren.' +
+          (getrennt ? ' Die Voraussetzung ist für Teilnahme- und Angebotsfrist je gesondert zu prüfen.' : '')
+      );
+    } else if (art === 'vorschlag') {
+      warnungen.push(
+        da.mindestKT !== undefined
+          ? `Dringlichkeit: Der Rechner setzt den Fristvorschlag auf ${defaults.angebotsfristKT} KT. Die Untergrenze von ` +
+              `${minA} KT (${normMindest}) bleibt unverändert; der tatsächliche Zeitbedarf für die ` +
+              'Angebotsbearbeitung ist zu berücksichtigen.'
+          : `Dringlichkeit: Der Rechner setzt den Fristvorschlag auf ${defaults.angebotsfristKT} KT. Das ist ein ` +
+              'Praxisvorschlag, keine gesetzliche Dringlichkeitsfrist; die Frist muss angemessen bleiben.'
       );
     } else {
       warnungen.push(

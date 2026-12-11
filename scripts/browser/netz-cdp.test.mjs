@@ -339,6 +339,22 @@ for (const methode of ['Network.requestWillBeSent', 'Network.webSocketCreated', 
   });
 }
 
+test('Meldung zur Sicherheitsrichtlinie ohne Anfrage lässt die Ausnahme der leeren Seite bestehen', async () => {
+  const { cdp, protokoll } = mock();
+  const monitor = await seitenNetzStarten(cdp, protokoll, 'pruefseite');
+  anhaengen(cdp, {}); await monitor.bereit();
+  cdp.ws.empfangen({ method: 'Network.policyUpdated', sessionId: 'leer', params: {} });
+  await monitor.bereit();
+  const leerseite = protokoll.netzTargets.find(t => t.sessionId === 'leer');
+  assert.equal(leerseite.browserLeerseite, true);
+  assert.equal(leerseite.leerseitenBeleg.netzereignisse, 0);
+  assert.equal(leerseite.leerseitenBeleg.richtlinienmeldungen, 1);
+  cdp.ws.empfangen({ method: 'Network.requestWillBeSent', sessionId: 'leer', params: {
+    url: 'http://127.0.0.1:1234/', request: { url: 'http://127.0.0.1:1234/', method: 'GET' }, requestId: 'netz' } });
+  await assert.rejects(monitor.bereit(), /Leerseite mit Netzereignis/);
+  monitor.close();
+});
+
 test('Vor dem Attach beobachtete Navigation verhindert nachträgliche Leerseiten-Ausnahme', async () => {
   const { cdp, protokoll } = mock();
   const monitor = await seitenNetzStarten(cdp, protokoll, 'pruefseite');

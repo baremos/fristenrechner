@@ -40,8 +40,8 @@ async function rendern(importBedienung?: ImportBedienung, importBeschriftung = w
 
 it('behält das vorgerenderte HTML mit den Web-Vorgaben vollständig bei', async () => {
   const html = await rendern();
-  // Referenz aus doku-arbeitsdateien (ursprünglich cad2a7d), mit demselben Renderer.
-  expect(createHash('sha256').update(html).digest('hex')).toBe('e6465ae87407c4e1e53036ecae4f9f2ac7e1f90b90fb5362483436fab41e8898');
+  // Vollständiges Formular mit den Optionskarten und Fokuszielen der Regelversion 1.10.0.
+  expect(createHash('sha256').update(html).digest('hex')).toBe('3c262ff1c878fb8b4094c5096dbce78c2e2129f90b53486c15379210ef80b758');
 });
 
 it('gibt das Farbschema nur bei system als Attribut aus und lehnt unbekannte Werte ab', async () => {

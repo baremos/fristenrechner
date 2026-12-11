@@ -396,7 +396,7 @@ export function bedienung({ cdp, basisUrl, navigieren, ausgabe, protokoll }) {
     bestaetige(vollbild,'Vollbildbeleg für Sichtinventar fehlt.');
     return Object.assign(nachweis,{bild:name,ausschnitte,vollbild});
   }
-  return { send, wert, bis, bedienbar, frisch, taste, tab, aktiv, erreichen, aktivieren, textEingeben, auswaehlen, berechnen, bild, sichtbild, aufnahme, mitBildzustand, bildkanalVorbereiten, ausgabe, protokoll, inhalt, feld };
+  return { send, wert, bis, bedienbar, frisch, taste, tab, aktiv, erreichen, aktivieren, textEingeben, auswaehlen, berechnen, bild, sichtbild, aufnahme, mitBildzustand, bildkanalVorbereiten, wertMitWartezeit, ausgabe, protokoll, inhalt, feld };
 }
 
 // Teilfälle werden unabhängig protokolliert; unerwartete Steuerungsfehler sind

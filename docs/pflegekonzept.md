@@ -37,7 +37,7 @@ Der Rechtsstand wird als Datum im ISO-Format geführt. Eine Angabe wie „Juli 2
 | Feiertage | jährlich im vierten Quartal | Feiertagsgesetze der Länder |
 | Anlassbezogen | sofort | Gesetzesänderung, Hinweis eines Nutzers, Fehler in einer Berechnung |
 
-Die Ergebnisse einschließlich Quellen, Entscheidungen und verbleibender Prüflücken werden unter [Regelprüfungen](regelpruefungen.md) dokumentiert. Der Eintrag vom 2026-10-22 enthält den VOB/A-2026-Abgleich und die noch offenen Nachprüfungen.
+Die Ergebnisse einschließlich Quellen, Entscheidungen und verbleibender Prüflücken werden unter [Regelprüfungen](regelpruefungen.md) dokumentiert. Der Eintrag vom 2026-10-22 enthält den VOB/A-2026-Abgleich und die damals offenen Nachprüfungen. Der Eintrag vom 2026-12-10 enthält die Regelversion 1.10.0, die Feiertagsprüfung für 2027 und die zu diesem Tag offenen Punkte.
 
 ## Prüfung ohne Befund
 

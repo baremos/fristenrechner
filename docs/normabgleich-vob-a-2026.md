@@ -50,7 +50,7 @@ Die Referenzdateien unter `packages/kern/test/referenz/` decken ab:
 - `referenz-1.9.0.txt`: Termine und Struktur-/Textfingerabdrücke; Normtexte gehen über `abbild.ts` ein.
 - `feiertage-1.9.0.txt`: keine VOB/A-spezifischen Werte.
 
-Der Vergleich mit den neuen Referenzen für 1.9.1 zeigt unveränderte Termine, Struktur, Vorschlagswerte und Feiertage. Änderungen betreffen Hinweise, Rechtsstand und Regelversion; Einzelheiten und Prüfstatus stehen in der [Regelprüfung](regelpruefungen.md#umsetzungsprüfung-und-referenzvergleich).
+Der Vergleich mit den neuen Referenzen für 1.9.1 zeigt unveränderte Termine, Struktur, Vorschlagswerte und Feiertage. Änderungen betreffen Hinweise, Rechtsstand und Regelversion; Einzelheiten und Prüfstatus stehen in der [Regelprüfung vom 2026-10-22](regelpruefungen.md#regelprüfung-vom-2026-10-22), Abschnitt „Umsetzungsprüfung und Referenzvergleich“.
 
 ## Ergänzende Abgrenzung: §§ 18 und 19 EU
 

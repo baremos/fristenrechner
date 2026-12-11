@@ -195,7 +195,11 @@ export async function seitenNetzStarten(cdp, protokoll, seitenTargetId, basisUrl
       const art = m.method === 'Network.webSocketClosed' ? 'webSocket' : 'webTransport';
       aktiv.get(m.sessionId)?.delete(`${art}:${p.requestId ?? p.transportId}`);
     }
-    if (bekannt?.browserLeerseite && (m.method?.startsWith('Network.') || m.method === 'Fetch.requestPaused')) {
+    // Network.policyUpdated meldet nur eine aktualisierte Sicherheitsrichtlinie des Browsers,
+    // ohne Anfrage und ohne Adresse. Jedes andere Netzereignis beendet die Ausnahme.
+    if (bekannt?.browserLeerseite && m.method === 'Network.policyUpdated') {
+      bekannt.leerseitenBeleg.richtlinienmeldungen = (bekannt.leerseitenBeleg.richtlinienmeldungen ?? 0) + 1;
+    } else if (bekannt?.browserLeerseite && (m.method?.startsWith('Network.') || m.method === 'Fetch.requestPaused')) {
       bekannt.leerseitenBeleg.netzereignisse++;
       leerseiteVerwerfen(bekannt, `Browser-Leerseite mit Netzereignis: ${m.method}`);
     }

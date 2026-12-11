@@ -1,5 +1,5 @@
-import { bedienung, teilfall, teilfaelleEntscheiden, teilfallUebersicht, inventarQuelle } from './bedienung.mjs';
-import { emulation } from './emulation.mjs';
+import { bedienung, teilfall, teilfaelleEntscheiden, teilfallUebersicht, inventarQuelle, sichtbarQuelle } from './bedienung.mjs';
+import { emulation, scrollruheQuelle } from './emulation.mjs';
 import { layoutQuelle, kontrastQuelle, textzuordnungQuelle } from './messquellen.mjs';
 import { Abweichung, bestaetige, verlange, pruefeEmulation, pruefeLayout, farbe, farbpaar, kontrast, textSchwelle, KONTRAST } from './regeln.mjs';
 import { schreibeSichtpruefung } from './sichtpruefung.mjs';
@@ -24,6 +24,14 @@ export function pruefeKontraste(werte) {
         const a=e.inaktiverText;
         bestaetige(a.gesperrt===true&&a.zugeordnet===true&&typeof a.selector==='string'&&a.selector&&typeof a.label==='string'&&a.label.trim(), 'Zuordnung des Texts zur inaktiven Kontrolle nicht bestätigt.');
         ausnahmen.push({selector:e.selector,grund:'Text einer bestätigt inaktiven Kontrolle',beleg:a});
+      } else if (e.text&&e.bedienelement&&e.nativGesperrt===true) {
+        // Die eigene Beschriftung eines nativ gesperrten Bedienelements, etwa
+        // einer Ausgabe-Schaltfläche ohne berechenbaren Terminplan. Für
+        // inaktive Bedienelemente gilt keine Kontrastanforderung; die Sperre
+        // stammt aus derselben Messung wie die Farbe. aria-disabled allein
+        // genügt nicht: Ein Verweis mit href oder ein Element mit tabindex
+        // bleibt damit bedienbar, sein Text bleibt pflichtig.
+        ausnahmen.push({selector:e.selector,grund:'Beschriftung eines nativ gesperrten Bedienelements',beleg:{selector:e.selector,nativGesperrt:true}});
       } else if (e.text) messen(e, 'Text', farbpaar(e.kette,e.farbe), textSchwelle(e.groesse, e.gewicht));
       if(e.bedienelement&&!e.gesperrt&&e.nativ)grenzen.push({kennung:'native-kontrollgrafik',...MESSGRENZEN['native-kontrollgrafik'],selector:e.selector,
         meldung:MESSGRENZEN['native-kontrollgrafik'].grund});
@@ -49,7 +57,15 @@ export function pruefeKontraste(werte) {
   }
   return { messungen, befunde, unklar, grenzen,ausnahmen };
 }
-export async function kontrastMessen(b,e,fall,ausgabe) {
+// Ein gezielter Fokusfall besteht nur mit genau einem tatsächlichen Messwert
+// „Fokusrahmen“ für sein Ziel. Liefert die Messquelle für das Ziel keinen
+// Fokuszustand, fehlt der Messwert, und der Teilfall ist ungültig.
+export function fokusrahmenMessung(messungen,selector) {
+  const treffer=(Array.isArray(messungen)?messungen:[]).filter(m=>m.selector===selector&&m.art==='Fokusrahmen');
+  bestaetige(treffer.length===1&&Number.isFinite(treffer[0].wert)&&treffer[0].schwelle===KONTRAST.fokus,`Fokusrahmen des Fokusziels nicht gemessen: ${selector}`);
+  return treffer[0];
+}
+export async function kontrastMessen(b,e,fall,ausgabe,{fokusziel}={}) {
   fall.messungen.canvas=await e.canvas();
   const rohfarben=await b.wert(kontrastQuelle),kontraste=pruefeKontraste(rohfarben);
   const datei=await messungAblegen(ausgabe,`kontrast-${fall.name}.json`,{rohfarben,kontraste});
@@ -58,7 +74,80 @@ export async function kontrastMessen(b,e,fall,ausgabe) {
   fall.messungen.kontraste={datei,anzahl:messungen.length,befunde,unklar,grenzen,ausnahmen};
   fall.grenzen=grenzen;
   bestaetige(!unklar.length,`Kontrastmessung unvollständig: ${unklar.map(m=>m.selector+': '+m.meldung).join('; ')}`);
+  if(fokusziel)fall.messungen.fokusrahmen=fokusrahmenMessung(messungen,fokusziel);
   verlange(!befunde.length,`${befunde.length} Kontrastunterschreitungen.`,befunde);
+}
+// Vor einem Vergleichspaar aus Normal- und Zustandsmessung muss die Seite in
+// ihrer Ausgangslage ruhen.
+// Breite: Die Bilder über den Viewport hinaus, mit denen der Aufnahmekanal
+// vorbereitet wird, lassen die Seite ohne Scrollleiste zurück (1280 statt
+// 1265 CSS-Pixel). Chrome legte die Scrollleiste in den Messungen nach kurzer
+// Zeit wieder an. In Edge blieb die Breite bestehen, bis sich das Bild
+// sichtbar änderte: beim erzwungenen Fokus oder beim Hover am Prüfziel, also
+// zwischen Normal- und Zustandsmessung. Weicht die Breite von der vor der
+// Vorbereitung ab, lässt der Läufer deshalb einen eigenen Bildpunkt über zwei
+// Frames im Dokument stehen, entfernt ihn bestätigt und wartet die Rückkehr
+// begrenzt ab. Der Anstoß berührt das Prüfziel nicht: Was der erste Fokus am
+// Ziel bleibend verändert, muss zwischen Normal- und Zustandsbild sichtbar
+// bleiben. Bleibt die Rückkehr aus, entscheidet bei der Fokusmessung
+// weiterhin der strenge Breitenvergleich des Bildpaars. Die Hovermessung
+// vergleicht die Breite ihrer beiden Proben nicht, weil ein Hover das Layout
+// verändern darf; dort steht die Breite der Ausgangslage im Protokoll.
+// Rollen: Nach dem Berechnen rollt die Seite sanft zum Ergebnis. Ein
+// Zentrieren auf die gerade geltende Rollposition bricht dieses Rollen nicht
+// ab; die Scrollruhe ist deshalb Pflicht.
+// Der Bildpunkt hängt an einer läufereigenen Referenz und trägt keine ID: Das
+// Aufräumen entfernt genau diesen Knoten und nichts von der Seite.
+// Frames: Ein Frame-Callback läuft vor dem Zeichnen seines Frames, und ein
+// Callback, der dabei angemeldet wird, läuft erst im nächsten Frame. Der
+// Bildpunkt wird deshalb im dritten Callback entfernt: Beim Zeichnen der
+// ersten beiden Frames steht er unverändert im Dokument, beim dritten nicht
+// mehr. Das Ergebnis folgt nach zwei weiteren Callbacks. Ob der Browser zu
+// einem Frame ein Bild ausgibt, entscheidet er selbst; die Wirkung des
+// Anstoßes zeigt sich im Lauf an der zurückgekehrten Breite.
+export const anstossQuelle=`(async()=>{
+  const frame=()=>new Promise(fertig=>requestAnimationFrame(fertig));
+  const e=globalThis.__browserAusgangslage=document.createElement('div');e.setAttribute('aria-hidden','true');
+  e.style.cssText='position:fixed;left:0;top:0;width:1px;height:1px;background:rgb(1,2,3);z-index:2147483647;pointer-events:none';
+  document.body.append(e);await frame();await frame();await frame();e.remove();await frame();await frame();return true;
+})()`;
+export const anstossEntfernenQuelle=`(()=>{const e=globalThis.__browserAusgangslage;delete globalThis.__browserAusgangslage;e?.remove();return !e||e.isConnected===false;})()`;
+// Die Frist begrenzt das Warten, nicht die Gültigkeit einer Probe: Zeigt auch
+// die letzte Probe die Breite vor der Vorbereitung, gilt sie als bestätigt.
+// Die Pausen zwischen den Proben laufen im Läufer, an keinem Zeitgeber der
+// Seite. Angefordert wird höchstens die verbleibende Zeit; kehrt der
+// Zeitgeber später zurück, folgt noch genau eine Probe. Die Uhr ist monoton:
+// Eine Korrektur der Systemzeit verändert die Frist nicht. Der Anstoß hat
+// seine eigene lokale Zeitgrenze.
+export async function ausgangslageAbwarten(b,fall,{verwerfen,hoechstwartezeitMs=3000,pauseMs=50,uhr=()=>performance.now(),pause=ms=>new Promise(fertig=>setTimeout(fertig,ms))}) {
+  const soll=b.protokoll?.aufnahmevorbereitung?.at(-1)?.proben?.[0]?.vorher?.clientWidth;
+  const breite={soll:Number.isFinite(soll)?soll:null,proben:[],anstoss:null,bestaetigt:false};
+  const nachweis=fall.messungen.ausgangslage={breite,scrollruhe:null};
+  const anfang=uhr();
+  while(breite.soll!==null) {
+    const clientWidth=await b.wert('document.documentElement.clientWidth');
+    breite.proben.push({clientWidth,zeitMs:Math.round(uhr()-anfang)});
+    if(clientWidth===breite.soll) {breite.bestaetigt=true;break;}
+    const restMs=hoechstwartezeitMs-(uhr()-anfang);
+    if(restMs<=0)break;
+    if(!breite.anstoss) {
+      const anstoss=breite.anstoss={zeitMs:Math.round(uhr()-anfang),entfernt:false};
+      // Ausbleibende Frames lokal beenden statt über den Transport.
+      try {await b.wertMitWartezeit(anstossQuelle,2000,'Anstoß für die Ausgangslage nicht abgeschlossen.');}
+      finally {
+        // Auch nach abgelaufener Wartezeit darf der Bildpunkt nicht auf der
+        // Seite bleiben; sonst gilt die Sitzung als kontaminiert.
+        try {
+          anstoss.entfernt=await b.wert(anstossEntfernenQuelle)===true;
+          bestaetige(anstoss.entfernt,'Bildpunkt des Anstoßes nicht bestätigt entfernt.');
+        } catch(fehler) {verwerfen();throw fehler;}
+      }
+    } else await pause(Math.min(pauseMs,restMs));
+  }
+  const ruhe=await b.wertMitWartezeit(scrollruheQuelle,5000,'Scrollruhe vor dem Vergleichsbild nicht bestätigt.'),proben=Array.isArray(ruhe?.proben)?ruhe.proben:[];
+  nachweis.scrollruhe={bestaetigt:ruhe?.bestaetigt===true,anzahl:proben.length,erste:proben[0]??null,letzte:proben.at(-1)??null};
+  bestaetige(nachweis.scrollruhe.bestaetigt,'Scrollruhe vor dem Vergleichsbild nicht bestätigt.');
+  return nachweis;
 }
 export async function fokusKontrastMessen(b,fall,{selector,pseudo,bedienelement,kennung,kontrastfall,verwerfen}) {
   const nachweis=fall.messungen.zustand={selector,zustand:pseudo,bedienelement};
@@ -198,8 +287,8 @@ export async function pruefeDarstellung(kontext) {
     const m = await b.wert(textzuordnungQuelle);
     bestaetige(m.warnungen.length > 0, 'Warnzustand für die Messung nicht hergestellt.');
   }
-  const kontrastfall = async fall => {
-    try {await kontrastMessen(b,e,fall,ausgabe);}
+  const kontrastfall = async (fall,optionen) => {
+    try {await kontrastMessen(b,e,fall,ausgabe,optionen);}
     finally {
       if(fall.grenzen?.length) {
         // Aufnahme noch vor dem Aufheben des Hover-/Fokuszustands. Der kleine
@@ -237,6 +326,7 @@ export async function pruefeDarstellung(kontext) {
   for (const ziel of ziele.filter(z => z.sichtbar && !z.gesperrt && z.tabIndex >= 0)) for (const zustand of ['hover','focus-visible']) {
     kontrastfaelle.push([`${zustand === 'hover' ? 'hover' : 'fokus'}-${ziel.kennung}`, async fall => {
       if(ziel.aufbau==='erweitert')await erweitern();else{await e.zuruecksetzen();await b.frisch();}
+      await ausgangslageAbwarten(b,fall,{verwerfen:()=>sitzung.verwerfen()});
       await b.send('CSS.enable');
       await b.send('Input.dispatchMouseEvent', { type:'mousePressed', x:1, y:1, button:'left',clickCount:1 });
       await b.send('Input.dispatchMouseEvent', { type:'mouseReleased', x:1, y:1, button:'left',clickCount:1 });
@@ -269,6 +359,47 @@ export async function pruefeDarstellung(kontext) {
       }
       await fokusKontrastMessen(b,fall,{selector,pseudo,bedienelement:ziel.selector,kennung:ziel.kennung,
         kontrastfall,verwerfen:()=>sitzung.verwerfen()});
+    }]);
+  }
+  // Fokusziele ohne Bedienfunktion: die Überschrift des Terminplans und die
+  // Konfliktmeldung. Beide tragen tabindex="-1", stehen nicht in der
+  // Tabulatorfolge und fehlen im Inventar oben. Die Teilfälle stellen nur den
+  // sichtbaren Zustand her: die Überschrift durch eine Berechnung, die
+  // Konfliktmeldung durch die Neuberechnung nach einem festen Starttermin vor
+  // dem frühesten Termin. Den Fokuszustand erzwingt die Messung wie bei den
+  // übrigen Fokusfällen über :focus-visible; ein Fokuswechsel der Seite auf
+  // das Ziel wird hier nicht geprüft. Ein Starttermin vor dem frühesten Termin
+  // macht das Feld ungültig, das Absenden des Formulars endet dann an der
+  // Feldprüfung des Browsers. Ohne Messwert für genau dieses Ziel besteht der
+  // Teilfall nicht.
+  async function startkonflikt(fall) {
+    await e.zuruecksetzen(); await b.frisch();
+    await b.aktivieren('.advanced-settings summary',' '); await b.aktivieren('[name="teststellungAktiv"]',' ');
+    // Das Datumsfeld nimmt kein getipptes Jahr vor dem frühesten Starttermin
+    // an. Mit den Pfeiltasten erhält jedes leere Teilfeld seinen kleinsten
+    // Wert: den 1. Januar des Jahres, in dem der früheste Starttermin liegt.
+    // Der früheste Starttermin ist ein Arbeitstag und liegt deshalb danach.
+    await b.erreichen('[name="teststellungStart"]');
+    for (const teilfeld of [0,1,2]) { if(teilfeld) await b.taste('ArrowRight',{vk:39}); await b.taste('ArrowUp'); }
+    const start=fall.messungen.starttermin=await b.wert(`(() => {const f=document.querySelector('[name="teststellungStart"]');return {wert:f.value,fruehestens:f.min};})()`);
+    const datum=/^\d{4}-\d{2}-\d{2}$/;
+    bestaetige(datum.test(start?.wert??'')&&datum.test(start?.fruehestens??'')&&start.wert<start.fruehestens,`Starttermin vor dem frühesten Termin nicht hergestellt: ${JSON.stringify(start)}`);
+    await b.bis(async()=>/Kein Terminplan/.test(await b.inhalt('#result-konflikte')??''),'Startkonflikt',{produkt:true});
+  }
+  for (const ziel of [
+    {kennung:'ergebnisueberschrift',selector:'#results-heading',aufbau:async()=>{await e.zuruecksetzen();await b.frisch();await b.berechnen({maus:true});}},
+    {kennung:'konfliktmeldung',selector:'#result-konflikte',aufbau:startkonflikt}]) {
+    kontrastfaelle.push([`fokus-${ziel.kennung}`, async fall => {
+      await ziel.aufbau(fall);
+      await ausgangslageAbwarten(b,fall,{verwerfen:()=>sitzung.verwerfen()});
+      await b.send('CSS.enable');
+      await b.send('Input.dispatchMouseEvent', { type:'mousePressed', x:1, y:1, button:'left',clickCount:1 });
+      await b.send('Input.dispatchMouseEvent', { type:'mouseReleased', x:1, y:1, button:'left',clickCount:1 });
+      const m=await b.wert(`(() => {const e=document.querySelector(${JSON.stringify(ziel.selector)});return e?{sichtbar:(${sichtbarQuelle})(e),tabindex:e.getAttribute('tabindex')}:null;})()`);
+      fall.messungen.fokusziel={selector:ziel.selector,...m};
+      bestaetige(m?.sichtbar===true&&m.tabindex==='-1','Fokusziel nicht sichtbar oder nicht als Fokusziel ausgezeichnet.');
+      await fokusKontrastMessen(b,fall,{selector:ziel.selector,pseudo:'focus-visible',bedienelement:ziel.selector,kennung:ziel.kennung,
+        kontrastfall:f=>kontrastfall(f,{fokusziel:ziel.selector}),verwerfen:()=>sitzung.verwerfen()});
     }]);
   }
   await gruppe('B9', 'WCAG-Kontrast aus berechneten Farben in allen sichtbaren Zuständen', kontrastfaelle);

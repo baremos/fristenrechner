@@ -18,6 +18,21 @@
 import type { ISODate, Optionen, Verfahrensart, Vergabeordnung } from './api.js';
 
 // Regelversionen:
+// 1.10.0: Besondere Zugangsbedingungen verlängern die Angebotsfrist nach § 41
+// Abs. 2 und 3 VgV, § 41 Abs. 3 und 4 SektVO bzw. § 11b EU Abs. 1 und 2 VOB/A.
+// Bei zweistufigen Verfahren nach VgV und VOB/A-EU sind beide Dringlichkeiten getrennt
+// wählbar (§ 16 Abs. 3 und 7, § 17 Abs. 3 und 8 VgV, § 10b EU Abs. 5 VOB/A).
+// Die Ortsbesichtigung zählt auch bei Dringlichkeit (§ 20 Abs. 2 VgV, § 10 EU
+// Abs. 2 VOB/A). Die Aufforderung folgt auf den Teilnahmeschluss (§ 16 Abs. 4
+// Satz 1 und § 17 Abs. 4 Satz 1 VgV). Die elektronischen Verkürzungen nach
+// § 20 Abs. 4 Satz 1 und 2 VSVgV lassen sich unabhängig wählen.
+// Auskunftsabstände richten sich nach Versandtermin und Verfahren (§ 20 Abs. 3
+// VgV, § 12a EU Abs. 3 VOB/A, § 20 Abs. 5 VSVgV). Die Wartepflicht kann nach
+// § 134 Abs. 3 Satz 1 GWB entfallen. Unterschreitungen werden nach
+// § 134 Abs. 2 und § 135 Abs. 1 Nr. 1 GWB ausgewiesen. Der Bindefristvorschlag
+// für VOB/A Abschnitt 1 beträgt 30 Kalendertage (§ 10 Abs. 4 Satz 3 VOB/A).
+// Projektdateien können neue optionale Felder tragen. Dateien ohne diese Felder
+// werden nach der bisherigen Lesart geladen.
 // 1.9.1: VOB/A-EU Ausgabe 2026; Hinweis auf den ausdrücklich angegebenen
 // späteren Veröffentlichungstag (§ 12 EU Abs. 3 Nr. 4 Satz 4 VOB/A).
 // Rechtsstand 2026-10-22. Keine Änderung an Fristwerten, Rechenlogik oder
@@ -65,7 +80,7 @@ import type { ISODate, Optionen, Verfahrensart, Vergabeordnung } from './api.js'
  * Ergebnis und in jeder Projektdatei. Von der Version des Pakets ist sie
  * unabhängig.
  */
-export const REGELVERSION = '1.9.1';
+export const REGELVERSION = '1.10.0';
 
 /** Gleichbedeutend mit `REGELVERSION`; bleibt für bestehende Aufrufer erhalten. */
 export const RECHENKERN_VERSION = REGELVERSION;
@@ -75,15 +90,15 @@ export const RECHENKERN_VERSION = REGELVERSION;
  * geprüft und bestätigt ist. Wird bei jeder fachlichen Aktualisierung und bei
  * jeder Regelprüfung ohne Änderung mitgepflegt.
  */
-export const RECHTSSTAND_DATUM: ISODate = '2026-10-22';
+export const RECHTSSTAND_DATUM: ISODate = '2026-12-10';
 
 /**
  * Rechtsstand als Anzeigetext, passend zu `RECHTSSTAND_DATUM`. Wird bei jeder
  * fachlichen Aktualisierung mitgepflegt.
  */
-export const RECHTSSTAND = 'Oktober 2026';
+export const RECHTSSTAND = 'Dezember 2026';
 
-interface TeilnahmefristProfil {
+export interface TeilnahmefristProfil {
   /**
    * 'praxis': kein gesetzlicher Zahlwert (Unterschwelle: „ausreichende
    * Bewerbungsfrist") — der Meilenstein erscheint als Praxiswert ohne
@@ -92,7 +107,6 @@ interface TeilnahmefristProfil {
   typ?: 'gesetzlich' | 'praxis';
   standardKT: number;
   norm: string;
-  /** Abschlag (negativ) bei elektronischer Bekanntmachung — nur VSVgV (§ 20 Abs. 2 VSVgV). */
   elektronischKT?: number;
   normElektronisch?: string;
   /** Verkürzte Frist bei hinreichend begründeter Dringlichkeit; undefined ⇒ keine gesonderte Dringlichkeitsfrist. */
@@ -100,15 +114,10 @@ interface TeilnahmefristProfil {
   /** Dringlichkeitsfrist bei elektronischer Bekanntmachung (VSVgV: 10 statt 15 KT). */
   dringlichkeitElektronischKT?: number;
   normDringlichkeit?: string;
-  /**
-   * Absolute Untergrenze unterhalb der Regelfrist (SektVO: „in der Regel
-   * mindestens 30, keinesfalls weniger als 15 Tage") — Werte dazwischen sind
-   * nur im begründeten Ausnahmefall zulässig (abgestufte Warnung).
-   */
   absolutMinKT?: number;
 }
 
-interface AngebotsfristProfil {
+export interface AngebotsfristProfil {
   typ: 'gesetzlich' | 'praxis';
   norm?: string;
   standardKT: number;
@@ -117,7 +126,7 @@ interface AngebotsfristProfil {
   normElektronisch?: string;
   /** Praxis-Zuschlag bei erforderlicher Ortsbesichtigung (die Vergabeordnungen verlangen auskömmliche Bemessung). */
   ortsbegehungKT: number;
-  /** Verkürzte Frist bei hinreichend begründeter Dringlichkeit (ersetzt Standard + Modifikatoren). */
+  /** Frist bei Dringlichkeit vor dem Zuschlag für die Ortsbesichtigung (§ 20 Abs. 2 VgV). */
   dringlichkeitKT?: number;
   normDringlichkeit?: string;
   /**
@@ -127,14 +136,11 @@ interface AngebotsfristProfil {
    */
   mindestKT?: number;
   normMindest?: string;
-  /**
-   * Untergrenze bei einvernehmlicher Fristfestlegung mit allen Bewerbern
-   * (z. B. § 16 Abs. 6 / § 17 Abs. 7 VgV) — nur zweistufige Verfahren.
-   */
   einvernehmenMinKT?: number;
   normEinvernehmen?: string;
-  /** Einschränkung der Einvernehmensregel, z. B. „nicht für oberste Bundesbehörden". */
   einvernehmenZusatz?: string;
+  einvernehmenHinweis?: string;
+  einvernehmenOhneEinigungKT?: number;
 }
 
 export interface VerfahrensProfil {
@@ -156,13 +162,18 @@ export interface VerfahrensProfil {
    * Aufklärung zulässig); undefined ⇒ Verhandlungen zulässig.
    */
   verhandlungsverbot?: string;
-  /**
-   * Verfahrensspezifisches Klarstellungs-Minimum — ersetzt die generische
-   * Regel der Vergabeordnung (Norm bleibt die der Ordnung). Nötig für die
-   * VSVgV: § 20 Abs. 5 ordnet die 4 KT dem beschleunigten
-   * VERHANDLUNGSverfahren zu, dem nicht offenen Verfahren stets 6 KT.
-   */
-  klarstellung?: { mindestKT: number; mindestDringlichKT?: number };
+  klarstellung?: {
+    mindestKT?: number;
+    mindestDringlichKT?: number;
+    ohneZahl?: string;
+  };
+  klarstellungNormen?: {
+    norm: string;
+    normVerlaengerung?: string;
+    hinweisDringlich?: string;
+  };
+  wartepflichtAusnahme?: boolean;
+  ortsbesichtigungOhneFundstelle?: boolean;
   /** Verfahrensbezogene Hinweise, die immer im Ergebnis erscheinen. */
   hinweise: string[];
 }
@@ -176,6 +187,17 @@ export interface VergabeordnungProfil {
   elektronischLabel: string;
   /** Beschreibung der Option „elektronisch" in dieser Ordnung (UI-Hilfetext). */
   elektronischHinweis: string;
+  bekanntmachungElektronisch?: { label: string; hinweis: string };
+  zugangsbedingungen?: {
+    verlaengerungKT: number;
+    norm: string;
+    hinweis: string;
+    hinweisOhneVerlaengerung: string;
+    ausnahmen: string;
+  };
+  beschleunigungVerfahrensweit?: boolean;
+  ortsbesichtigung?: { norm: string; laengerAlsMindestfrist?: boolean };
+  bindefristVorschlagKT?: number;
   /** Verfügbare Verfahrensarten mit ihren Fristprofilen (Reihenfolge = UI-Reihenfolge). */
   verfahren: Partial<Record<Verfahrensart, VerfahrensProfil>>;
   /**
@@ -208,10 +230,48 @@ export interface VergabeordnungProfil {
     /** Verkürztes Minimum in den gesetzlich beschleunigten Verfahren; undefined ⇒ immer mindestKT. */
     mindestDringlichKT?: number;
     norm: string;
+    normVerlaengerung?: string;
+    zugangVorbehalt?: string;
   };
   /** Ordnungsbezogene Hinweise, die immer im Ergebnis erscheinen. */
   hinweise: string[];
+  spaetererVeroeffentlichungstag?: string;
 }
+
+export function zaehltVeroeffentlichungstag(
+  ordnung: VergabeordnungProfil,
+  verfahren: VerfahrensProfil | undefined
+): boolean {
+  return ordnung.spaetererVeroeffentlichungstag !== undefined && verfahren?.startAufforderung !== true;
+}
+
+export function startterminZusatz(
+  ordnung: VergabeordnungProfil,
+  verfahren: VerfahrensProfil | undefined
+): string {
+  return zaehltVeroeffentlichungstag(ordnung, verfahren) ? 'oder angegebener späterer Veröffentlichungstag' : '';
+}
+
+export function startterminLabel(
+  ordnung: VergabeordnungProfil,
+  verfahren: VerfahrensProfil | undefined,
+  ort: 'formular' | 'plan'
+): string {
+  if (verfahren?.startAufforderung === true) return 'Absendung der Aufforderung zur Angebotsabgabe';
+  if (ort === 'formular') return 'Absendung der Bekanntmachung';
+  const zusatz = startterminZusatz(ordnung, verfahren);
+  return zusatz === '' ? 'Absendung der Auftragsbekanntmachung' : `Absendung der Bekanntmachung ${zusatz}`;
+}
+
+const VOB_VERHANDLUNG_AUSNAHME =
+  'Bei Nebenangeboten oder Angeboten aufgrund eines Leistungsprogramms kommt eine Ausnahme für unumgängliche ' +
+  'technische Änderungen geringen Umfangs und die daraus folgenden Preisänderungen in Betracht.';
+
+const ZUGANG_HINWEIS = 'Anderer Weg oder Vertraulichkeitsschutz: fünf Tage länger';
+const ZUGANG_HINWEIS_OHNE = 'Bei gesetzlicher Dringlichkeitsfrist keine Verlängerung';
+
+const VSVGV_AUSKUNFT_OHNE_ZAHL =
+  '§ 20 Abs. 5 VSVgV nennt für dieses Verhandlungsverfahren keine bezifferte Auskunftsfrist; der Abstand ist ein Planungswert';
 
 /**
  * Verfahrensprofile je Vergabeordnung; jede Zahl ist eigenständig gegen die
@@ -230,10 +290,26 @@ export const VERGABEORDNUNGEN: Record<Vergabeordnung, VergabeordnungProfil> = {
     wartepflicht: true,
     elektronischLabel: 'Elektronische Angebotsabgabe',
     elektronischHinweis: 'Bei den gesetzlichen Mindestfristen berücksichtigen',
+    zugangsbedingungen: {
+      verlaengerungKT: 5,
+      norm: '§ 41 Abs. 2 und 3 VgV',
+      hinweis: ZUGANG_HINWEIS,
+      hinweisOhneVerlaengerung: ZUGANG_HINWEIS_OHNE,
+      ausnahmen:
+        'Die Verlängerung wegen Maßnahmen zum Schutz der Vertraulichkeit entfällt, wenn die Maßnahme ausschließlich in ' +
+        'der Abgabe einer Verschwiegenheitserklärung besteht (§ 41 Abs. 3 Satz 2 VgV); die Verlängerung wegen der ' +
+        'Übermittlung auf einem anderen Weg (§ 41 Abs. 2 VgV) bleibt davon unberührt. Ob ein Fall des § 41 Abs. 2 ' +
+        'oder 3 VgV vorliegt, prüft die Vergabestelle.',
+    },
+    ortsbesichtigung: { norm: '§ 20 Abs. 2 VgV' },
     klarstellung: {
       mindestKT: 6,
       mindestDringlichKT: 4,
       norm: '§ 20 Abs. 3 Satz 1 Nr. 1 VgV',
+      normVerlaengerung: '§ 20 Abs. 3 VgV',
+      zugangVorbehalt:
+        'Nach seinem Wortlaut gilt § 20 Abs. 3 VgV „abgesehen von den in § 41 Absatz 2 und 3 geregelten Fällen"; die ' +
+        'Folgen der besonderen Zugangsbedingungen richten sich nach § 41 VgV',
     },
     hinweise: [],
     verfahren: {
@@ -246,7 +322,7 @@ export const VERGABEORDNUNGEN: Record<Vergabeordnung, VergabeordnungProfil> = {
           norm: '§ 15 Abs. 2 VgV',
           standardKT: 35,
           elektronischKT: -5,
-          normElektronisch: '§ 15 Abs. 4 VgV',
+          normElektronisch: '§ 15 Abs. 2 i. V. m. Abs. 4 VgV',
           ortsbegehungKT: 5,
           dringlichkeitKT: 15,
           normDringlichkeit: '§ 15 Abs. 3 VgV',
@@ -270,13 +346,17 @@ export const VERGABEORDNUNGEN: Record<Vergabeordnung, VergabeordnungProfil> = {
           norm: '§ 16 Abs. 5 VgV',
           standardKT: 30,
           elektronischKT: -5,
-          normElektronisch: '§ 16 Abs. 8 VgV',
+          normElektronisch: '§ 16 Abs. 5 i. V. m. Abs. 8 VgV',
           ortsbegehungKT: 5,
           dringlichkeitKT: 10,
           normDringlichkeit: '§ 16 Abs. 7 VgV',
-          einvernehmenMinKT: 10,
-          normEinvernehmen: '§ 16 Abs. 6 VgV',
-          einvernehmenZusatz: 'nicht für oberste Bundesbehörden',
+          einvernehmenHinweis:
+            'Mit Ausnahme oberster Bundesbehörden kann der Auftraggeber die Angebotsfrist mit den aufgeforderten ' +
+            'Bewerbern einvernehmlich festlegen, sofern allen dieselbe Frist gewährt wird; eine feste Tageszahl nennt ' +
+            '§ 16 Abs. 6 Satz 1 VgV dafür nicht. Unterbleibt die einvernehmliche Festlegung, nennt § 16 Abs. 6 Satz 2 VgV ' +
+            'mindestens zehn Tage ab dem Tag nach der Absendung der Aufforderung zur Angebotsabgabe. Die Frist muss ' +
+            'in jedem Fall angemessen sein (§ 20 Abs. 1 VgV).',
+          einvernehmenOhneEinigungKT: 10,
         },
         verhandlungsverbot:
           'Verhandlungen sind auch im nicht offenen Verfahren unzulässig (§ 16 Abs. 9 i. V. m. § 15 Abs. 5 Satz 2 VgV) — zulässig ist nur die Aufklärung.',
@@ -289,6 +369,7 @@ export const VERGABEORDNUNGEN: Record<Vergabeordnung, VergabeordnungProfil> = {
         // Eine Angebotsrunde; weitere Runden über die optionalen
         // Fristwerte (optimiertesAngebotKT/finalesAngebotKT) zuschaltbar.
         verhandlungsrunden: false,
+        wartepflichtAusnahme: true,
         angebotsfrist: {
           // Keine gesetzliche Mindestfrist: § 17 Abs. 6 VgV gilt nur „mit
           // Teilnahmewettbewerb"; für den Dringlichkeitsfall stellt § 17 Abs. 15
@@ -302,9 +383,11 @@ export const VERGABEORDNUNGEN: Record<Vergabeordnung, VergabeordnungProfil> = {
           dringlichkeitKT: 10,
         },
         hinweise: [
-          'Verhandlungsverfahren ohne Teilnahmewettbewerb: nur in den Fällen des § 14 Abs. 4 VgV zulässig; ' +
-            'Zulässigkeitsgrund dokumentieren. Es gibt keine gesetzliche Mindest-Angebotsfrist — ' +
-            'die Frist muss angemessen sein (§ 20 Abs. 1 VgV).',
+          'Verhandlungsverfahren ohne Teilnahmewettbewerb: Die Voraussetzungen ergeben sich aus § 14 Abs. 4 VgV oder ' +
+            'aus § 14 Abs. 3 Nr. 5 letzter Halbsatz VgV; die Umstände, die das Verfahren rechtfertigen, gehören in den ' +
+            'Vergabevermerk (§ 8 Abs. 2 Nr. 6 und 7 VgV). § 17 Abs. 6 VgV nennt die Mindestfrist von 30 Tagen nur für ' +
+            'das Verfahren mit Teilnahmewettbewerb; die Fristvorschläge dieses Profils sind Praxiswerte — die Frist ' +
+            'muss angemessen sein (§ 20 Abs. 1 VgV).',
         ],
       },
       verhandlung_mit_tnw: {
@@ -322,13 +405,17 @@ export const VERGABEORDNUNGEN: Record<Vergabeordnung, VergabeordnungProfil> = {
           norm: '§ 17 Abs. 6 VgV',
           standardKT: 30,
           elektronischKT: -5,
-          normElektronisch: '§ 17 Abs. 9 VgV',
+          normElektronisch: '§ 17 Abs. 6 i. V. m. Abs. 9 VgV',
           ortsbegehungKT: 5,
           dringlichkeitKT: 10,
           normDringlichkeit: '§ 17 Abs. 8 VgV',
-          einvernehmenMinKT: 10,
-          normEinvernehmen: '§ 17 Abs. 7 VgV',
-          einvernehmenZusatz: 'nicht für oberste Bundesbehörden',
+          einvernehmenHinweis:
+            'Mit Ausnahme oberster Bundesbehörden kann der Auftraggeber die Angebotsfrist mit den aufgeforderten ' +
+            'Bewerbern einvernehmlich festlegen, sofern allen dieselbe Frist gewährt wird; eine feste Tageszahl nennt ' +
+            '§ 17 Abs. 7 Satz 1 VgV dafür nicht. Unterbleibt die einvernehmliche Festlegung, nennt § 17 Abs. 7 Satz 2 VgV ' +
+            'mindestens zehn Tage ab dem Tag nach der Absendung der Aufforderung zur Angebotsabgabe. Die Frist muss ' +
+            'in jedem Fall angemessen sein (§ 20 Abs. 1 VgV).',
+          einvernehmenOhneEinigungKT: 10,
         },
         hinweise: [],
       },
@@ -338,8 +425,7 @@ export const VERGABEORDNUNGEN: Record<Vergabeordnung, VergabeordnungProfil> = {
   // Verifiziert 2026-10-22: VOB/A Ausgabe 2026, 2. Abschnitt,
   // Bekanntmachung vom 22.07.2026, BAnz AT 24.08.2026 B6, S. 1 (Ausgabe),
   // S. 22–23 (§§ 10a–10c EU), S. 26 (§ 12 EU Abs. 3 Nr. 4).
-  // Einzelabgleich: docs/normabgleich-vob-a-2026.md. Fristwerte unverändert,
-  // neuer Bezugszeitpunkt in § 12 EU Abs. 3 Nr. 4 Satz 4 (Hinweis unten).
+  // § 12 EU Abs. 3 Nr. 4 Satz 4 bestimmt den Bezugszeitpunkt bei einer Bekanntmachung.
   // Abweichungen zur VgV:
   // keine Einvernehmensregel für die Angebotsfrist; das
   // Verhandlungsverfahren ohne TNW hat eine echte Mindestfrist von 10 KT
@@ -350,40 +436,62 @@ export const VERGABEORDNUNGEN: Record<Vergabeordnung, VergabeordnungProfil> = {
     wartepflicht: true,
     elektronischLabel: 'Elektronische Angebotsabgabe',
     elektronischHinweis: 'Bei den gesetzlichen Mindestfristen berücksichtigen',
+    zugangsbedingungen: {
+      verlaengerungKT: 5,
+      norm: '§ 11b EU Abs. 1 und 2 VOB/A',
+      hinweis: ZUGANG_HINWEIS,
+      hinweisOhneVerlaengerung: ZUGANG_HINWEIS_OHNE,
+      ausnahmen: 'Ob ein Fall des § 11b EU Abs. 1 oder 2 VOB/A vorliegt, prüft die Vergabestelle.',
+    },
+    ortsbesichtigung: { norm: '§ 10 EU Abs. 2 VOB/A', laengerAlsMindestfrist: true },
     klarstellung: {
       mindestKT: 6,
-      // 4 KT im beschleunigten Verfahren: § 10a EU Abs. 6 Nr. 1 bzw.
-      // § 10b EU Abs. 6 Nr. 1 VOB/A
       mindestDringlichKT: 4,
       norm: '§ 12a EU Abs. 3, § 10a/10b EU Abs. 6 Nr. 1 VOB/A',
+      normVerlaengerung: '§ 10a EU Abs. 6 bzw. § 10b EU Abs. 6 VOB/A',
     },
     hinweise: [
-      'VOB/A-EU: Abgebildet ist der 2. Abschnitt der VOB/A (EU-weite Vergabe von Bauleistungen ab Erreichen des Schwellenwerts), Ausgabe 2026.',
-      'Wird bei der Übermittlung der Auftragsbekanntmachung an das Amt für Veröffentlichungen der EU ein späterer Tag zur Veröffentlichung angegeben, kommt es für die Fristberechnung auf diesen Tag an (§ 12 EU Abs. 3 Nr. 4 VOB/A). In diesem Fall den angegebenen Veröffentlichungstag als Absendung der Bekanntmachung eintragen.',
+      'VOB/A-EU: Abgebildet ist der 2. Abschnitt der VOB/A (EU-weite Vergabe von Bauleistungen ab Erreichen des Schwellenwerts), Ausgabe 2026 (BAnz AT 24.08.2026 B6), anzuwenden über § 2 Satz 2 VgV.',
     ],
+    spaetererVeroeffentlichungstag:
+      'Wurde bei der Übermittlung der Auftragsbekanntmachung ein späterer Veröffentlichungstag angegeben, ist dieser Tag für die Fristberechnung maßgeblich (§ 12 EU Abs. 3 Nr. 4 VOB/A). Tragen Sie in diesem Fall diesen Tag als Starttermin ein.',
     verfahren: {
       offen: {
         label: 'Offenes Verfahren',
         zweistufig: false,
         verhandlungsrunden: false,
+        klarstellung: { mindestKT: 6 },
+        klarstellungNormen: {
+          norm: '§ 12a EU Abs. 3 VOB/A',
+          normVerlaengerung: '§ 10a EU Abs. 6 VOB/A',
+          hinweisDringlich:
+            'Für die Verlängerung nennt § 10a EU Abs. 6 Nr. 1 VOB/A im beschleunigten Verfahren vier Kalendertage; ' +
+            '§ 12a EU Abs. 3 Satz 2 VOB/A verkürzt die Auskunftsfrist im offenen Verfahren dagegen nur nach einer ' +
+            'Vorinformation (§ 10a EU Abs. 2 VOB/A).',
+        },
         angebotsfrist: {
           typ: 'gesetzlich',
           norm: '§ 10a EU Abs. 1 VOB/A',
           standardKT: 35,
           elektronischKT: -5,
-          normElektronisch: '§ 10a EU Abs. 4 VOB/A',
+          normElektronisch: '§ 10a EU Abs. 1 i. V. m. Abs. 4 VOB/A',
           ortsbegehungKT: 5,
           dringlichkeitKT: 15,
           normDringlichkeit: '§ 10a EU Abs. 3 VOB/A',
         },
         verhandlungsverbot:
-          'Verhandlungen sind im offenen Verfahren unstatthaft (§ 15 EU Abs. 3 VOB/A) — zulässig ist nur die Aufklärung (§ 15 EU Abs. 1 VOB/A).',
+          'Verhandlungen sind im offenen Verfahren grundsätzlich unstatthaft (§ 15 EU Abs. 3 VOB/A). ' +
+          `${VOB_VERHANDLUNG_AUSNAHME} Im Übrigen ist nur die Aufklärung zulässig (§ 15 EU Abs. 1 VOB/A).`,
         hinweise: [],
       },
       nicht_offen_mit_tnw: {
         label: 'Nicht offenes Verfahren mit Teilnahmewettbewerb',
         zweistufig: true,
         verhandlungsrunden: false,
+        klarstellungNormen: {
+          norm: '§ 12a EU Abs. 3, § 10b EU Abs. 6 Nr. 1 VOB/A',
+          normVerlaengerung: '§ 10b EU Abs. 6 VOB/A',
+        },
         teilnahmefrist: {
           standardKT: 30,
           norm: '§ 10b EU Abs. 1 VOB/A',
@@ -398,13 +506,14 @@ export const VERGABEORDNUNGEN: Record<Vergabeordnung, VergabeordnungProfil> = {
           norm: '§ 10b EU Abs. 2 VOB/A',
           standardKT: 30,
           elektronischKT: -5,
-          normElektronisch: '§ 10b EU Abs. 4 VOB/A',
+          normElektronisch: '§ 10b EU Abs. 2 i. V. m. Abs. 4 VOB/A',
           ortsbegehungKT: 5,
           dringlichkeitKT: 10,
           normDringlichkeit: '§ 10b EU Abs. 5 Nr. 2 VOB/A',
         },
         verhandlungsverbot:
-          'Verhandlungen sind auch im nicht offenen Verfahren unstatthaft (§ 15 EU Abs. 3 VOB/A) — zulässig ist nur die Aufklärung (§ 15 EU Abs. 1 VOB/A).',
+          'Verhandlungen sind auch im nicht offenen Verfahren grundsätzlich unstatthaft (§ 15 EU Abs. 3 VOB/A). ' +
+          `${VOB_VERHANDLUNG_AUSNAHME} Im Übrigen ist nur die Aufklärung zulässig (§ 15 EU Abs. 1 VOB/A).`,
         hinweise: [],
       },
       verhandlung_ohne_tnw: {
@@ -412,6 +521,8 @@ export const VERGABEORDNUNGEN: Record<Vergabeordnung, VergabeordnungProfil> = {
         zweistufig: false,
         startAufforderung: true,
         verhandlungsrunden: false,
+        wartepflichtAusnahme: true,
+        klarstellungNormen: { norm: '§ 12a EU Abs. 3 VOB/A' },
         angebotsfrist: {
           // Anders als in der VgV gibt es eine echte Untergrenze: „auch bei
           // Dringlichkeit … nicht unter zehn Kalendertagen" (§ 10c EU Abs. 2).
@@ -439,6 +550,10 @@ export const VERGABEORDNUNGEN: Record<Vergabeordnung, VergabeordnungProfil> = {
         verhandlungsrunden: true,
         // § 10c EU Abs. 1 VOB/A: „entsprechend den §§ 10 EU und 10b EU zu
         // verfahren" — Werte identisch mit dem nicht offenen Verfahren.
+        klarstellungNormen: {
+          norm: '§ 12a EU Abs. 3, § 10c EU Abs. 1 i. V. m. § 10b EU Abs. 6 Nr. 1 VOB/A',
+          normVerlaengerung: '§ 10c EU Abs. 1 i. V. m. § 10b EU Abs. 6 VOB/A',
+        },
         teilnahmefrist: {
           standardKT: 30,
           norm: '§ 10c EU Abs. 1 i. V. m. § 10b EU Abs. 1 VOB/A',
@@ -450,7 +565,7 @@ export const VERGABEORDNUNGEN: Record<Vergabeordnung, VergabeordnungProfil> = {
           norm: '§ 10c EU Abs. 1 i. V. m. § 10b EU Abs. 2 VOB/A',
           standardKT: 30,
           elektronischKT: -5,
-          normElektronisch: '§ 10c EU Abs. 1 i. V. m. § 10b EU Abs. 4 VOB/A',
+          normElektronisch: '§ 10c EU Abs. 1 i. V. m. § 10b EU Abs. 2 und 4 VOB/A',
           ortsbegehungKT: 5,
           dringlichkeitKT: 10,
           normDringlichkeit: '§ 10c EU Abs. 1 i. V. m. § 10b EU Abs. 5 Nr. 2 VOB/A',
@@ -473,12 +588,27 @@ export const VERGABEORDNUNGEN: Record<Vergabeordnung, VergabeordnungProfil> = {
     elektronischLabel: 'Elektronische Angebotsabgabe',
     elektronischHinweis:
       'Verkürzt nur im offenen Verfahren die gesetzliche Mindestfrist (§ 14 Abs. 4 SektVO)',
+    zugangsbedingungen: {
+      verlaengerungKT: 5,
+      norm: '§ 41 Abs. 3 und 4 SektVO',
+      hinweis: ZUGANG_HINWEIS,
+      hinweisOhneVerlaengerung: ZUGANG_HINWEIS_OHNE,
+      ausnahmen:
+        'Die Verlängerung entfällt, wenn die Angebotsfrist nach § 15 Abs. 3 SektVO im gegenseitigen Einvernehmen ' +
+        'festgelegt wurde (§ 41 Abs. 3 Satz 2 und Abs. 4 Satz 2 SektVO). Die Verlängerung wegen Maßnahmen zum Schutz ' +
+        'der Vertraulichkeit entfällt außerdem, wenn die Maßnahme ausschließlich in der Abgabe einer ' +
+        'Verschwiegenheitserklärung besteht (§ 41 Abs. 4 Satz 2 SektVO); die Verlängerung wegen der Bereitstellung ' +
+        'auf einem anderen Weg (§ 41 Abs. 3 SektVO) bleibt davon unberührt. Ob ein Fall des § 41 Abs. 3 oder 4 ' +
+        'SektVO vorliegt, prüft die Vergabestelle.',
+    },
+    ortsbesichtigung: { norm: '§ 16 Abs. 2 SektVO' },
     klarstellung: {
       mindestKT: 6,
       // 4 KT nur „in Fällen hinreichend begründeter Dringlichkeit nach § 14
       // Absatz 3" — also nur im beschleunigten offenen Verfahren.
       mindestDringlichKT: 4,
       norm: '§ 16 Abs. 3 Nr. 1 SektVO',
+      normVerlaengerung: '§ 16 Abs. 3 SektVO',
     },
     hinweise: [],
     verfahren: {
@@ -491,15 +621,13 @@ export const VERGABEORDNUNGEN: Record<Vergabeordnung, VergabeordnungProfil> = {
           norm: '§ 14 Abs. 2 SektVO',
           standardKT: 35,
           elektronischKT: -5,
-          normElektronisch: '§ 14 Abs. 4 SektVO',
+          normElektronisch: '§ 14 Abs. 2 i. V. m. Abs. 4 SektVO',
           ortsbegehungKT: 5,
           dringlichkeitKT: 15,
           normDringlichkeit: '§ 14 Abs. 3 SektVO',
         },
-        // Kein ausdrückliches Verbots-Pendant zu § 15 Abs. 5 VgV in der
-        // SektVO — Warnung daher ohne Normzitat (Wesen des offenen Verfahrens).
         verhandlungsverbot:
-          'Verhandlungen sind im offenen Verfahren nicht vorgesehen — zulässig ist nur die Aufklärung über Angebot oder Eignung.',
+          'Für das offene Verfahren nach § 14 SektVO ist in diesem Profil keine Verhandlungsrunde voreingestellt.',
         hinweise: [],
       },
       nicht_offen_mit_tnw: {
@@ -507,8 +635,7 @@ export const VERGABEORDNUNGEN: Record<Vergabeordnung, VergabeordnungProfil> = {
         zweistufig: true,
         verhandlungsrunden: false,
         teilnahmefrist: {
-          // „mindestens 30 Tage … Sie darf auf keinen Fall weniger als
-          // 15 Tage betragen." Keine gesonderte Dringlichkeitsverkürzung.
+          // § 15 Abs. 2 Satz 1 und 2 SektVO nennt 30 Tage und eine absolute Untergrenze von 15 Tagen.
           standardKT: 30,
           norm: '§ 15 Abs. 2 SektVO',
           absolutMinKT: 15,
@@ -529,7 +656,7 @@ export const VERGABEORDNUNGEN: Record<Vergabeordnung, VergabeordnungProfil> = {
           einvernehmenZusatz: 'dieselbe Frist für alle ausgewählten Bewerber',
         },
         verhandlungsverbot:
-          'Verhandlungen sind im nicht offenen Verfahren nicht vorgesehen — zulässig ist nur die Aufklärung über Angebot oder Eignung.',
+          'Für das nicht offene Verfahren nach § 15 SektVO ist in diesem Profil keine Verhandlungsrunde voreingestellt.',
         hinweise: [],
       },
       verhandlung_ohne_tnw: {
@@ -537,6 +664,7 @@ export const VERGABEORDNUNGEN: Record<Vergabeordnung, VergabeordnungProfil> = {
         zweistufig: false,
         startAufforderung: true,
         verhandlungsrunden: false,
+        wartepflichtAusnahme: true,
         angebotsfrist: {
           // Keine gesetzliche Mindestfrist (§§ 14, 15 SektVO gelten hier
           // nicht); es gilt das Angemessenheitsgebot des § 16 Abs. 1 SektVO.
@@ -582,25 +710,35 @@ export const VERGABEORDNUNGEN: Record<Vergabeordnung, VergabeordnungProfil> = {
   // Verifiziert 2026-07-30 gegen gesetze-im-internet.de (VSVgV Stand
   // „zuletzt geändert durch Art. 13 G v. 12.5.2026 I Nr. 137" — das
   // Änderungsgesetz 2026 hat die Mindestfristen des § 20 VSVgV nicht
-  // geändert; neu ist nur § 20 Abs. 2 Satz 3: bei angegebenem späteren
-  // EU-Veröffentlichungstag zählt dieser statt der Absendung. Das bildet der
-  // Rechner bewusst nicht ab).
+  // geändert). Bei einer Bekanntmachung kann der angegebene spätere
+  // Veröffentlichungstag den Fristbeginn bestimmen (§ 20 Abs. 2 Satz 3 VSVgV).
   vsvgv: {
     label: 'VSVgV — Verteidigung und Sicherheit',
     kurz: 'VSVgV',
     wartepflicht: true,
-    elektronischLabel: 'Elektronische Vergabe',
+    elektronischLabel: 'Vergabeunterlagen elektronisch verfügbar',
     elektronischHinweis:
-      'Elektronische Bekanntmachung (−7 KT Teilnahmefrist) und elektronisch frei verfügbare Vergabeunterlagen (−5 KT Angebotsfrist), § 20 Abs. 4 VSVgV',
+      'Reguläres nicht offenes Verfahren: Angebotsfrist 35 statt 40 KT, wenn Vergabeunterlagen und unterstützende ' +
+      'Unterlagen ab Veröffentlichung frei, direkt und vollständig verfügbar sind und die Bekanntmachung die ' +
+      'Internetadresse nennt',
+    bekanntmachungElektronisch: {
+      label: 'Elektronische Bekanntmachung',
+      hinweis: 'Elektronisch erstellt und übermittelt: −7 KT Teilnahmefrist, beschleunigt 10 statt 15 KT',
+    },
+    beschleunigungVerfahrensweit: true,
+    ortsbesichtigung: { norm: '§ 20 Abs. 6 VSVgV' },
     klarstellung: {
       mindestKT: 6,
       mindestDringlichKT: 4,
       norm: '§ 20 Abs. 5 VSVgV',
+      normVerlaengerung: '§ 20 Abs. 6 VSVgV',
     },
     hinweise: [
       'VSVgV: kein offenes Verfahren — frei wählbar sind das nicht offene Verfahren und das Verhandlungsverfahren mit Teilnahmewettbewerb (§ 11 Abs. 1 VSVgV). ' +
         'Für verteidigungs- oder sicherheitsspezifische Bauaufträge gilt im Wesentlichen der 3. Abschnitt der VOB/A (VOB/A-VS, § 2 Abs. 2 VSVgV), den der Rechner nicht abbildet.',
     ],
+    spaetererVeroeffentlichungstag:
+      'Wurde bei der Übermittlung der Bekanntmachung ein späterer Veröffentlichungstag angegeben, ist dieser Tag für die Fristberechnung maßgeblich (§ 20 Abs. 2 Satz 3 VSVgV). Tragen Sie in diesem Fall diesen Tag als Starttermin ein.',
     verfahren: {
       nicht_offen_mit_tnw: {
         label: 'Nicht offenes Verfahren mit Teilnahmewettbewerb',
@@ -610,7 +748,7 @@ export const VERGABEORDNUNGEN: Record<Vergabeordnung, VergabeordnungProfil> = {
           standardKT: 37,
           norm: '§ 20 Abs. 2 Satz 1 VSVgV',
           elektronischKT: -7,
-          normElektronisch: '§ 20 Abs. 4 Satz 1 VSVgV',
+          normElektronisch: '§ 20 Abs. 2 Satz 1 i. V. m. Abs. 4 Satz 1 VSVgV',
           dringlichkeitKT: 15,
           dringlichkeitElektronischKT: 10,
           normDringlichkeit: '§ 20 Abs. 2 Satz 2 VSVgV',
@@ -622,13 +760,13 @@ export const VERGABEORDNUNGEN: Record<Vergabeordnung, VergabeordnungProfil> = {
           // −5 KT bei elektronisch frei, direkt und vollständig verfügbaren
           // Vergabeunterlagen ab Veröffentlichung der Bekanntmachung
           elektronischKT: -5,
-          normElektronisch: '§ 20 Abs. 4 Satz 2 VSVgV',
+          normElektronisch: '§ 20 Abs. 3 Satz 1 i. V. m. Abs. 4 Satz 2 VSVgV',
           ortsbegehungKT: 5,
           dringlichkeitKT: 10,
           normDringlichkeit: '§ 20 Abs. 3 Satz 2 VSVgV',
         },
         verhandlungsverbot:
-          'Verhandlungen im nicht offenen Verfahren sind unzulässig (§ 11 Abs. 2 VSVgV) — zulässig ist nur die Aufklärung.',
+          'Verhandlungen im nicht offenen Verfahren sind unzulässig (§ 11 Abs. 2 VSVgV).',
         // § 20 Abs. 5 VSVgV: „im Falle des nicht offenen Verfahrens
         // spätestens sechs Tage oder im Falle des beschleunigten
         // Verhandlungsverfahrens spätestens vier Tage" — das nicht offene
@@ -651,15 +789,12 @@ export const VERGABEORDNUNGEN: Record<Vergabeordnung, VergabeordnungProfil> = {
           elektronischKT: 0,
           ortsbegehungKT: 5,
         },
-        // Stets 6 KT: Ohne Teilnahmewettbewerb gibt es kein beschleunigtes
-        // Verfahren i. S. d. § 20 Abs. 2 Satz 2 VSVgV — die 4 KT des § 20
-        // Abs. 5 gelten nur für das beschleunigte Verhandlungsverfahren mit
-        // TNW.
-        klarstellung: { mindestKT: 6 },
+        wartepflichtAusnahme: true,
+        klarstellung: { ohneZahl: VSVGV_AUSKUNFT_OHNE_ZAHL },
         hinweise: [
           'Verhandlungsverfahren ohne Teilnahmewettbewerb: nur in den begründeten Ausnahmefällen des § 12 Abs. 1 VSVgV zulässig; ' +
-            'Zulässigkeitsgrund dokumentieren (§ 12 Abs. 2 VSVgV). Es gibt keine gesetzliche Mindest-Angebotsfrist — ' +
-            'die Frist muss angemessen sein (§ 20 Abs. 1 VSVgV).',
+            'die Anwendung ist in der Bekanntmachung gemäß § 35 VSVgV zu begründen (§ 12 Abs. 2 VSVgV). § 20 Abs. 3 VSVgV nennt ' +
+            'eine Mindest-Angebotsfrist nur für das nicht offene Verfahren — die Frist muss angemessen sein (§ 20 Abs. 1 VSVgV).',
         ],
       },
       verhandlung_mit_tnw: {
@@ -670,7 +805,7 @@ export const VERGABEORDNUNGEN: Record<Vergabeordnung, VergabeordnungProfil> = {
           standardKT: 37,
           norm: '§ 20 Abs. 2 Satz 1 VSVgV',
           elektronischKT: -7,
-          normElektronisch: '§ 20 Abs. 4 Satz 1 VSVgV',
+          normElektronisch: '§ 20 Abs. 2 Satz 1 i. V. m. Abs. 4 Satz 1 VSVgV',
           dringlichkeitKT: 15,
           dringlichkeitElektronischKT: 10,
           normDringlichkeit: '§ 20 Abs. 2 Satz 2 VSVgV',
@@ -686,8 +821,7 @@ export const VERGABEORDNUNGEN: Record<Vergabeordnung, VergabeordnungProfil> = {
           elektronischKT: 0,
           ortsbegehungKT: 5,
         },
-        // 4 KT im beschleunigten Verhandlungsverfahren (§ 20 Abs. 5 VSVgV)
-        klarstellung: { mindestKT: 6, mindestDringlichKT: 4 },
+        klarstellung: { mindestDringlichKT: 4, ohneZahl: VSVGV_AUSKUNFT_OHNE_ZAHL },
         hinweise: [],
       },
     },
@@ -709,6 +843,7 @@ export const VERGABEORDNUNGEN: Record<Vergabeordnung, VergabeordnungProfil> = {
     elektronischLabel: 'Elektronische Angebotsabgabe',
     elektronischHinweis:
       'Verkürzt nur die Erstangebotsfrist im mehrstufigen Verfahren (§ 27 Abs. 4 Satz 2 KonzVgV)',
+    ortsbesichtigung: { norm: '§ 27 Abs. 2 KonzVgV' },
     klarstellung: {
       // § 18 KonzVgV kennt keine verkürzte 4-KT-Variante
       mindestKT: 6,
@@ -754,7 +889,7 @@ export const VERGABEORDNUNGEN: Record<Vergabeordnung, VergabeordnungProfil> = {
           norm: '§ 27 Abs. 4 Satz 1 KonzVgV',
           standardKT: 22,
           elektronischKT: -5,
-          normElektronisch: '§ 27 Abs. 4 Satz 2 KonzVgV',
+          normElektronisch: '§ 27 Abs. 4 Satz 1 und 2 KonzVgV',
           ortsbegehungKT: 5,
         },
         hinweise: [],
@@ -783,9 +918,12 @@ export const VERGABEORDNUNGEN: Record<Vergabeordnung, VergabeordnungProfil> = {
   },
 
   // Verifiziert 2026-07-30 gegen das amtliche BAnz-PDF (UVgO v. 02.02.2017,
-  // BAnz AT 07.02.2017 B1 — seither nicht novelliert; die vom
-  // Änderungsgesetz 2026 angestoßene UVgO-Neufassung liegt nur als Entwurf
-  // vom 30.06.2026 vor). Die UVgO kennt KEINE numerischen Mindestfristen
+  // BAnz AT 07.02.2017 B1). Stand 2026-12-10: Eine Neufassung ist am
+  // 02.12.2026 beschlossen und ab dem 01.07.2027 anzuwenden, soweit die
+  // Vergaberegelungen des Bundes oder der Länder nichts anderes bestimmen;
+  // ihre Bekanntgabe im Bundesanzeiger steht aus. Dieses Profil bildet die
+  // Fassung 2017 ab.
+  // Die UVgO kennt KEINE numerischen Mindestfristen
   // (§ 13 Abs. 1: Angemessenheit), keine E-/Dringlichkeitsverkürzungen, keine
   // numerische Auskunftsregel und keine Wartepflicht (§ 46 Abs. 1:
   // Unterrichtung über die ERFOLGTE Zuschlagserteilung). Fristberechnung:
@@ -796,6 +934,7 @@ export const VERGABEORDNUNGEN: Record<Vergabeordnung, VergabeordnungProfil> = {
     wartepflicht: false,
     elektronischLabel: 'Elektronische Angebotsabgabe',
     elektronischHinweis: 'Keine gesetzliche Fristverkürzung in der UVgO',
+    ortsbesichtigung: { norm: '§ 13 Abs. 3 UVgO' },
     fristverschiebungNorm: '§ 54 UVgO i. V. m. § 193 BGB',
     fristendeNorm: '§ 54 UVgO i. V. m. § 188 Abs. 1 BGB',
     hinweise: [
@@ -804,8 +943,9 @@ export const VERGABEORDNUNGEN: Record<Vergabeordnung, VergabeordnungProfil> = {
         'Einzelne Landesvergabegesetze kennen eigene Vorabinformations-/Wartepflichten (z. B. Sachsen-Anhalt, ' +
         'Thüringen) — landesrechtlich prüfen.',
       'Alle Fristvorschläge sind Praxiswerte: Die UVgO kennt keine numerischen Mindestfristen, verlangt aber ' +
-        'angemessene Fristen (§ 13 Abs. 1 UVgO); bei nachgereichten wesentlichen Informationen oder geänderten ' +
-        'Vergabeunterlagen sind Fristen angemessen zu verlängern (§ 13 Abs. 4 UVgO).',
+        'angemessene Fristen (§ 13 Abs. 1 UVgO). Stellt der Auftraggeber vor Ablauf der Angebotsfrist zusätzliche ' +
+        'wesentliche Informationen bereit oder ändert er die Vergabeunterlagen wesentlich, sind die Fristen, soweit ' +
+        'erforderlich, angemessen zu verlängern (§ 13 Abs. 4 UVgO).',
     ],
     verfahren: {
       offen: {
@@ -858,9 +998,10 @@ export const VERGABEORDNUNGEN: Record<Vergabeordnung, VergabeordnungProfil> = {
         verhandlungsverbot:
           'Verhandlungen sind bei der Beschränkten Ausschreibung nicht vorgesehen — zulässig ist nur die Aufklärung.',
         hinweise: [
-          'Beschränkte Ausschreibung ohne Teilnahmewettbewerb: nur in den Fällen des § 8 Abs. 3 UVgO zulässig; ' +
-            'Zulässigkeitsgrund dokumentieren. Grundsätzlich sind mindestens drei Unternehmen zur Angebotsabgabe ' +
-            'aufzufordern (§ 11 Abs. 1 UVgO).',
+          'Beschränkte Ausschreibung ohne Teilnahmewettbewerb: Im Regelfall richtet sich die Zulässigkeit nach ' +
+            '§ 8 Abs. 3 UVgO; für verteidigungs- oder sicherheitsspezifische Aufträge gilt die Sonderregel des ' +
+            '§ 51 Abs. 1 UVgO. Zulässigkeitsgrund dokumentieren. Grundsätzlich sind mindestens drei Unternehmen zur ' +
+            'Angebotsabgabe aufzufordern (§ 11 Abs. 1 UVgO).',
         ],
       },
       verhandlung_ohne_tnw: {
@@ -875,10 +1016,12 @@ export const VERGABEORDNUNGEN: Record<Vergabeordnung, VergabeordnungProfil> = {
           ortsbegehungKT: 5,
         },
         hinweise: [
-          'Verhandlungsvergabe: nur in den Fällen des § 8 Abs. 4 UVgO zulässig; Zulässigkeitsgrund ' +
-            'dokumentieren. Ohne Teilnahmewettbewerb sind grundsätzlich mindestens drei Unternehmen ' +
+          'Verhandlungsvergabe: Im Regelfall richtet sich die Zulässigkeit nach § 8 Abs. 4 UVgO; für ' +
+            'verteidigungs- oder sicherheitsspezifische Aufträge gilt die Sonderregel des § 51 Abs. 1 UVgO. ' +
+            'Zulässigkeitsgrund dokumentieren. Ohne Teilnahmewettbewerb sind grundsätzlich mindestens drei Unternehmen ' +
             'aufzufordern (§ 12 Abs. 2 UVgO); in den Fällen des § 8 Abs. 4 Nr. 9 bis 14 genügt ein Unternehmen ' +
-            '(§ 12 Abs. 3 UVgO).',
+            '(§ 12 Abs. 3 UVgO). Der Rechner plant die Variante mit Aufforderung zur Angebotsabgabe; § 12 Abs. 2 UVgO ' +
+            'lässt auch die Aufforderung zur Teilnahme an Verhandlungen zu.',
         ],
       },
       verhandlung_mit_tnw: {
@@ -897,27 +1040,23 @@ export const VERGABEORDNUNGEN: Record<Vergabeordnung, VergabeordnungProfil> = {
           ortsbegehungKT: 5,
         },
         hinweise: [
-          'Verhandlungsvergabe: nur in den Fällen des § 8 Abs. 4 UVgO zulässig; Zulässigkeitsgrund dokumentieren.',
+          'Verhandlungsvergabe: Im Regelfall richtet sich die Zulässigkeit nach § 8 Abs. 4 UVgO; für soziale und ' +
+            'andere besondere Dienstleistungen (§ 49 Abs. 1 UVgO) und für verteidigungs- oder sicherheitsspezifische ' +
+            'Aufträge (§ 51 Abs. 1 UVgO) gelten Sonderregeln. Zulässigkeitsgrund dokumentieren.',
         ],
       },
     },
   },
 
-  // Verifiziert 2026-07-30: VOB/A Abschnitt 1 i. d. F. 2019, § 3a neu
-  // gefasst zum 01.01.2026 (BAnz AT 16.12.2025 B7, mit Wertgrenzen für
-  // Direktauftrag, Freihändige Vergabe und Beschränkte Ausschreibung ohne
-  // TNW). Einzige numerische Frist: Angebotsfrist „auch bei Dringlichkeit
-  // nicht unter zehn Kalendertagen" (§ 10 Abs. 1 Satz 1) — nach der
-  // Systematik des § 10 Abs. 6 gilt sie NICHT für die Freihändige Vergabe
-  // (Auslegung). Keine Wartepflicht (§ 134 GWB gilt nur ab den
-  // EU-Schwellenwerten; § 19 Abs. 1 VOB/A: Unterrichtung i. d. R. nach
-  // Zuschlag). Fristvorschläge = Praxiswerte.
+  // VOB/A Abschnitt 1 in der Fassung von 2019 mit § 3a in der Fassung ab 1. Januar 2026.
   vob_a_1: {
     label: 'VOB/A 1. Abschnitt — Bauleistungen (unterhalb der Schwellenwerte)',
     kurz: 'VOB/A',
     wartepflicht: false,
     elektronischLabel: 'Elektronische Angebotsabgabe',
     elektronischHinweis: 'Keine gesetzliche Fristverkürzung im 1. Abschnitt der VOB/A',
+    ortsbesichtigung: { norm: '§ 10 Abs. 1 Satz 2 VOB/A' },
+    bindefristVorschlagKT: 30,
     // Der 1. Abschnitt regelt die Fristberechnung nicht; die §§ 186–193 BGB
     // gelten entsprechend (Verschiebung: § 193 BGB)
     fristverschiebungNorm: '§ 193 BGB (entsprechend)',
@@ -926,9 +1065,13 @@ export const VERGABEORDNUNGEN: Record<Vergabeordnung, VergabeordnungProfil> = {
     // „unverzüglich" — daher kein gesetzliches Klarstellungs-Minimum
     hinweise: [
       'VOB/A 1. Abschnitt (unterhalb der EU-Schwellenwerte): keine Informations- und Wartepflicht nach ' +
-        '§ 134 GWB — die Unterrichtung nicht berücksichtigter Bieter richtet sich nach § 19 VOB/A ' +
-        '(in der Regel nach Zuschlagserteilung). Einzelne Landesvergabegesetze kennen eigene ' +
-        'Vorabinformations-/Wartepflichten (z. B. MV, SN, ST, TH) — landesrechtlich prüfen.',
+        '§ 134 GWB. Ausgeschlossene Bieter und Bieter, deren Angebote nicht in die engere Wahl kommen, sollen ' +
+        'unverzüglich unterrichtet werden; die übrigen Bieter sind zu unterrichten, sobald der Zuschlag erteilt ist ' +
+        '(§ 19 Abs. 1 VOB/A). Nicht berücksichtigten Bewerbern und Bietern sind die Gründe innerhalb von ' +
+        '15 Kalendertagen nach Eingang ihres in Textform gestellten Antrags in Textform mitzuteilen, Bietern auch die ' +
+        'Merkmale und Vorteile des erfolgreichen Angebots sowie der Name des erfolgreichen Bieters (§ 19 Abs. 2 VOB/A). ' +
+        'Einzelne Landesvergabegesetze kennen eigene Vorabinformations-/Wartepflichten (z. B. MV, SN, ST, TH) — ' +
+        'landesrechtlich prüfen.',
       'Bindefrist: Sie beginnt mit dem Ablauf der Angebotsfrist und soll 30 Kalendertage nur in ' +
         'begründeten Fällen überschreiten (§ 10 Abs. 4 und 5 VOB/A).',
     ],
@@ -949,7 +1092,8 @@ export const VERGABEORDNUNGEN: Record<Vergabeordnung, VergabeordnungProfil> = {
           normMindest: '§ 10 Abs. 1 Satz 1 VOB/A',
         },
         verhandlungsverbot:
-          'Verhandlungen sind bei Öffentlicher Ausschreibung nicht vorgesehen — zulässig ist nur die Aufklärung (§ 15 VOB/A).',
+          'Verhandlungen sind bei Öffentlicher Ausschreibung grundsätzlich unstatthaft (§ 15 Abs. 3 VOB/A). ' +
+          `${VOB_VERHANDLUNG_AUSNAHME} Im Übrigen ist nur die Aufklärung zulässig (§ 15 Abs. 1 VOB/A).`,
         hinweise: [],
       },
       nicht_offen_mit_tnw: {
@@ -974,7 +1118,8 @@ export const VERGABEORDNUNGEN: Record<Vergabeordnung, VergabeordnungProfil> = {
           normMindest: '§ 10 Abs. 1 Satz 1 VOB/A',
         },
         verhandlungsverbot:
-          'Verhandlungen sind bei Beschränkter Ausschreibung nicht vorgesehen — zulässig ist nur die Aufklärung (§ 15 VOB/A).',
+          'Verhandlungen sind bei Beschränkter Ausschreibung grundsätzlich unstatthaft (§ 15 Abs. 3 VOB/A). ' +
+          `${VOB_VERHANDLUNG_AUSNAHME} Im Übrigen ist nur die Aufklärung zulässig (§ 15 Abs. 1 VOB/A).`,
         hinweise: [],
       },
       beschraenkt_ohne_tnw: {
@@ -992,10 +1137,12 @@ export const VERGABEORDNUNGEN: Record<Vergabeordnung, VergabeordnungProfil> = {
           normMindest: '§ 10 Abs. 1 Satz 1 VOB/A',
         },
         verhandlungsverbot:
-          'Verhandlungen sind bei Beschränkter Ausschreibung nicht vorgesehen — zulässig ist nur die Aufklärung (§ 15 VOB/A).',
+          'Verhandlungen sind bei Beschränkter Ausschreibung grundsätzlich unstatthaft (§ 15 Abs. 3 VOB/A). ' +
+          `${VOB_VERHANDLUNG_AUSNAHME} Im Übrigen ist nur die Aufklärung zulässig (§ 15 Abs. 1 VOB/A).`,
         hinweise: [
-          'Beschränkte Ausschreibung ohne Teilnahmewettbewerb: zulässig bis zur Wertgrenze des § 3a VOB/A oder in den ' +
-            'Fällen des § 3a Abs. 2 Nr. 2–3 VOB/A (Stand 01.01.2026); Zulässigkeitsgrund dokumentieren.',
+          'Beschränkte Ausschreibung ohne Teilnahmewettbewerb: zulässig bis zur Wertgrenze für den Auftragswert ' +
+            'der Bauleistung ohne Umsatzsteuer (§ 3a Abs. 2 Satz 1 Nr. 1 VOB/A) oder in den Fällen des § 3a Abs. 2 ' +
+            'Satz 1 Nr. 2 und 3 VOB/A (Stand 01.01.2026); Zulässigkeitsgrund dokumentieren.',
         ],
       },
       verhandlung_ohne_tnw: {
@@ -1003,6 +1150,7 @@ export const VERGABEORDNUNGEN: Record<Vergabeordnung, VergabeordnungProfil> = {
         zweistufig: false,
         startAufforderung: true,
         verhandlungsrunden: false,
+        ortsbesichtigungOhneFundstelle: true,
         angebotsfrist: {
           // Die 10-KT-Untergrenze des § 10 Abs. 1 gilt hier nach der
           // Systematik des § 10 Abs. 6 nicht (nur Abs. 4/5 entsprechend) —
@@ -1013,9 +1161,12 @@ export const VERGABEORDNUNGEN: Record<Vergabeordnung, VergabeordnungProfil> = {
           ortsbegehungKT: 5,
         },
         hinweise: [
-          'Freihändige Vergabe: zulässig bis zur Wertgrenze des § 3a VOB/A oder in den Fällen des § 3a Abs. 3 VOB/A ' +
-            '(Stand 01.01.2026); Zulässigkeitsgrund dokumentieren. Verhandlungen sind zulässig; eine gesetzliche ' +
-            'Mindest-Angebotsfrist besteht nicht.',
+          'Freihändige Vergabe: zulässig bis zur Wertgrenze für den Auftragswert ohne Umsatzsteuer ' +
+            '(§ 3a Abs. 3 Satz 2 VOB/A) oder unter den Voraussetzungen des § 3a Abs. 3 Satz 1 VOB/A (Stand 01.01.2026); ' +
+            'Zulässigkeitsgrund dokumentieren. ' +
+            'Verhandlungen sind zulässig. Der Rechner legt für die Freihändige Vergabe keine feste ' +
+            'Mindest-Angebotsfrist zugrunde; § 10 Abs. 6 VOB/A erklärt die Bindefristregeln der Absätze 4 und 5 für ' +
+            'entsprechend anwendbar.',
         ],
       },
     },
@@ -1081,16 +1232,109 @@ export const WERTE = {
       Verhandlungsverfahren — 10 KT (seit Kern 1.3.1; zuvor 20 KT). */
   optimiertesAngebotKT: 10,
   finalesAngebotKT: 10,
+  bindefristVorschlagKT: 60,
 } as const;
 
+export function dringlichkeitTeilnahme(ordnung: VergabeordnungProfil, optionen: Optionen): boolean {
+  if (ordnung.beschleunigungVerfahrensweit === true) return optionen.dringlichkeit === true;
+  return (optionen.dringlichkeitTeilnahme ?? optionen.dringlichkeit) === true;
+}
+
+export function dringlichkeitGetrennt(ordnung: VergabeordnungProfil, profil: VerfahrensProfil | undefined): boolean {
+  return ordnung.beschleunigungVerfahrensweit !== true && profil?.teilnahmefrist?.dringlichkeitKT !== undefined;
+}
+
+function istBekanntmachungElektronisch(optionen: Optionen): boolean {
+  return (optionen.elektronischeBekanntmachung ?? optionen.elektronischeAbgabe) === true;
+}
+
+/** § 10 Abs. 4 Satz 3 VOB/A sieht mehr als 30 Kalendertage nur in begründeten Fällen vor. */
+export function bindefristVorschlagKT(vergabeordnung: Vergabeordnung): number {
+  return VERGABEORDNUNGEN[vergabeordnung]?.bindefristVorschlagKT ?? WERTE.bindefristVorschlagKT;
+}
+
+/** Fünf zusätzliche Tage nach § 41 Abs. 2 und 3 VgV, § 41 Abs. 3 und 4 SektVO
+ * oder § 11b EU Abs. 1 und 2 VOB/A. Das Profil enthält die jeweilige Ausnahme. */
+export function zugangsVerlaengerung(
+  vergabeordnung: Vergabeordnung,
+  verfahrensart: Verfahrensart,
+  optionen: Optionen
+): { kt: number; norm: string } | undefined {
+  const regel = VERGABEORDNUNGEN[vergabeordnung]?.zugangsbedingungen;
+  const a = verfahrensProfil(vergabeordnung, verfahrensart)?.angebotsfrist;
+  if (!regel || !a || optionen.besondereZugangsbedingungen !== true) return undefined;
+  if (optionen.dringlichkeit && a.typ === 'gesetzlich' && a.dringlichkeitKT !== undefined) return undefined;
+  return { kt: regel.verlaengerungKT, norm: regel.norm };
+}
+
 /** Effektive Teilnahmefrist eines Profils für Optionen (Default und zugleich Regel-Minimum). */
-function teilnahmefristEffektivKT(t: TeilnahmefristProfil, optionen: Optionen): number {
-  if (optionen.dringlichkeit && t.dringlichkeitKT !== undefined) {
-    return optionen.elektronischeAbgabe && t.dringlichkeitElektronischKT !== undefined
+function teilnahmefristEffektivKT(t: TeilnahmefristProfil, optionen: Optionen, ordnung: VergabeordnungProfil): number {
+  const elektronisch = istBekanntmachungElektronisch(optionen);
+  if (dringlichkeitTeilnahme(ordnung, optionen) && t.dringlichkeitKT !== undefined) {
+    return elektronisch && t.dringlichkeitElektronischKT !== undefined
       ? t.dringlichkeitElektronischKT
       : t.dringlichkeitKT;
   }
-  return t.standardKT + (optionen.elektronischeAbgabe ? (t.elektronischKT ?? 0) : 0);
+  return t.standardKT + (elektronisch ? (t.elektronischKT ?? 0) : 0);
+}
+
+export function teilnahmefristNorm(
+  t: TeilnahmefristProfil,
+  optionen: Optionen,
+  geplantKT: number,
+  ordnung: VergabeordnungProfil
+): string {
+  if (dringlichkeitTeilnahme(ordnung, optionen) && t.dringlichkeitKT !== undefined && t.normDringlichkeit !== undefined) {
+    return t.normDringlichkeit;
+  }
+  if (
+    istBekanntmachungElektronisch(optionen) &&
+    (t.elektronischKT ?? 0) < 0 &&
+    t.normElektronisch !== undefined &&
+    geplantKT < t.standardKT
+  ) {
+    return t.normElektronisch;
+  }
+  return t.norm;
+}
+
+export function angebotsfristNorm(
+  a: AngebotsfristProfil,
+  optionen: Optionen,
+  geplantKT: number,
+  zugang?: { kt: number; norm: string }
+): string | undefined {
+  if (a.typ !== 'gesetzlich') return undefined;
+  if (optionen.dringlichkeit && a.normDringlichkeit) return a.normDringlichkeit;
+  const basis =
+    optionen.elektronischeAbgabe &&
+    a.elektronischKT < 0 &&
+    a.normElektronisch !== undefined &&
+    geplantKT < a.standardKT + (zugang?.kt ?? 0)
+      ? a.normElektronisch
+      : a.norm;
+  return zugang !== undefined && basis !== undefined ? `${basis}, ${zugang.norm}` : basis;
+}
+
+export type DringlichkeitsArt = 'gesetzlich' | 'vorschlag' | 'keine';
+
+export function dringlichkeitsArt(profil: VerfahrensProfil | undefined): DringlichkeitsArt {
+  if (!profil) return 'keine';
+  const a = profil.angebotsfrist;
+  if (
+    (a.typ === 'gesetzlich' && a.dringlichkeitKT !== undefined) ||
+    profil.teilnahmefrist?.dringlichkeitKT !== undefined
+  ) {
+    return 'gesetzlich';
+  }
+  return a.dringlichkeitKT !== undefined ? 'vorschlag' : 'keine';
+}
+
+export function dringlichkeitsArtAngebot(profil: VerfahrensProfil | undefined): DringlichkeitsArt {
+  if (!profil) return 'keine';
+  const a = profil.angebotsfrist;
+  if (a.typ === 'gesetzlich' && a.dringlichkeitKT !== undefined) return 'gesetzlich';
+  return a.dringlichkeitKT !== undefined ? 'vorschlag' : 'keine';
 }
 
 /** Gesetzliche Mindest-Angebotsfrist für Warnprüfungen; undefined ⇒ kein gesetzliches Minimum. */
@@ -1101,9 +1345,10 @@ export function mindestAngebotsfristKT(
 ): number | undefined {
   const profil = verfahrensProfil(vergabeordnung, verfahrensart)?.angebotsfrist;
   if (!profil) return undefined;
-  if (profil.typ !== 'gesetzlich') return profil.mindestKT;
+  const zugangKT = zugangsVerlaengerung(vergabeordnung, verfahrensart, optionen)?.kt ?? 0;
+  if (profil.typ !== 'gesetzlich') return profil.mindestKT === undefined ? undefined : profil.mindestKT + zugangKT;
   if (optionen.dringlichkeit && profil.dringlichkeitKT !== undefined) return profil.dringlichkeitKT;
-  return profil.standardKT + (optionen.elektronischeAbgabe ? profil.elektronischKT : 0);
+  return profil.standardKT + (optionen.elektronischeAbgabe ? profil.elektronischKT : 0) + zugangKT;
 }
 
 /** Gesetzliche Mindest-Teilnahmefrist (Regel-Minimum); undefined bei einstufigen Verfahren oder reinen Praxiswerten. */
@@ -1114,7 +1359,7 @@ export function mindestTeilnahmefristKT(
 ): number | undefined {
   const t = verfahrensProfil(vergabeordnung, verfahrensart)?.teilnahmefrist;
   if (!t || t.typ === 'praxis') return undefined;
-  return teilnahmefristEffektivKT(t, optionen);
+  return teilnahmefristEffektivKT(t, optionen, VERGABEORDNUNGEN[vergabeordnung]);
 }
 
 /** Verifizierte Default-Fristwerte für Vergabeordnung + Verfahrensart + Optionen (UI-Vorbelegung). */
@@ -1141,23 +1386,23 @@ export function defaultFristen(
       wartefristKT,
       optimiertesAngebotKT: undefined,
       finalesAngebotKT: undefined,
+      bindefristVorschlagKT: bindefristVorschlagKT(vergabeordnung),
     };
   }
   const a = profil.angebotsfrist;
 
-  // Dringlichkeit ersetzt die Standardfrist samt Modifikatoren; sonst
-  // Standard + elektronisch + Ortsbegehung.
+  // Die Ortsbesichtigung erfordert auch bei Dringlichkeit Zeit (§ 20 Abs. 2 VgV).
   const angebotsfristKT =
-    optionen.dringlichkeit && a.dringlichkeitKT !== undefined
+    (optionen.dringlichkeit && a.dringlichkeitKT !== undefined
       ? a.dringlichkeitKT
-      : a.standardKT +
-        (optionen.elektronischeAbgabe ? a.elektronischKT : 0) +
-        (optionen.ortsbegehung ? a.ortsbegehungKT : 0);
+      : a.standardKT + (optionen.elektronischeAbgabe ? a.elektronischKT : 0)) +
+    (optionen.ortsbegehung ? a.ortsbegehungKT : 0) +
+    (zugangsVerlaengerung(vergabeordnung, verfahrensart, optionen)?.kt ?? 0);
 
   return {
     angebotsfristKT,
     teilnahmefristKT: profil.teilnahmefrist
-      ? teilnahmefristEffektivKT(profil.teilnahmefrist, optionen)
+      ? teilnahmefristEffektivKT(profil.teilnahmefrist, optionen, VERGABEORDNUNGEN[vergabeordnung])
       : undefined,
     bieterfragenVorAngebotKT: WERTE.bieterfragenVorAngebotKT,
     // Bewerberfragen nur bei vorgeschaltetem Teilnahmewettbewerb (Kern 1.9.0)
@@ -1166,5 +1411,6 @@ export function defaultFristen(
     wartefristKT,
     optimiertesAngebotKT: profil.verhandlungsrunden ? WERTE.optimiertesAngebotKT : undefined,
     finalesAngebotKT: profil.verhandlungsrunden ? WERTE.finalesAngebotKT : undefined,
+    bindefristVorschlagKT: bindefristVorschlagKT(vergabeordnung),
   };
 }

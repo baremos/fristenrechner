@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { erstelleProjektDatei } from '@baremos/fristenrechner-kern';
+import { pruefeProjektGroesse } from '../src/plattform';
 import { projektAlsDatei, safeFilename } from '../src/projekt-datei';
 import { beispiel, eingabe, KALENDERTAG, ZEITPUNKT } from './beispiel';
 
@@ -48,7 +49,10 @@ it('begrenzt den formatierten Projektexport auf genau 1 MiB einschließlich UTF-
   const input = beispiel({ projekt: { projektname: 'Grenze', kunde: '' } });
   const grundBytes = projektAlsDatei(input, zeit).bytes.length;
   input.projekt!.kunde = 'ä'.repeat(Math.floor((max - grundBytes) / 2)) + 'a'.repeat((max - grundBytes) % 2);
-  expect(projektAlsDatei(input, zeit).bytes.length).toBe(max);
+  const grenztext = JSON.stringify(erstelleProjektDatei(input, zeit.zeitpunkt), null, 2);
+  expect(new TextEncoder().encode(grenztext)).toHaveLength(max);
+  expect(() => pruefeProjektGroesse(grenztext)).not.toThrow();
+  expect(() => projektAlsDatei(input, zeit)).toThrow('ungültige Eingaben');
   input.projekt!.kunde += 'a';
   expect(() => projektAlsDatei(input, zeit)).toThrow('Die Projektdatei ist größer als 1 MiB.');
 });
