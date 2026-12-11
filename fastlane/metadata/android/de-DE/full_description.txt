@@ -50,4 +50,6 @@ Quelloffen
 
 Rechenkern, Oberfläche und App sind quelloffen unter der Apache-2.0-Lizenz. Quellcode und Fehlermeldungen: https://github.com/baremos/fristenrechner
 
+Im Browser: https://www.baremos.de/de/vergabe/fristenrechner/
+
 Herausgeber: BAREMOS IT Dienstleistungs GmbH, Berlin.
