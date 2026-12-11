@@ -41,6 +41,7 @@ Nachtrag 2026-10-23, nur für das [Veröffentlichungsrezept für F-Droid](fdroid
 - Das Build-Skript bricht außerhalb des unterstützten Bereichs ab. Weicht die Version nur von der Referenz ab, meldet es einen Hinweis. Release-Builds laufen mit `--streng` und damit nur auf der Referenzversion.
 - Prüfsumme des Archivs `node-v24.21.0-win-x64.zip`, SHA-256: `158f7685b44de51f6c0df1d153526cbcd3e1bc739a8dfc607721cef75de9e541`.
 - Prüfsumme des Archivs `node-v24.21.0-linux-x64.tar.gz`, SHA-256: `6e1db87ef58b8819e5d5402eff1536491b18edd8eb7bee5ef7897876e88dc5ff`. Festgelegt ist das Archiv mit gzip: In der Installation von Debian 13 unter WSL, mit der die Probe lief, fehlt `xz`. Beide Werte stehen in der Datei `SHASUMS256.txt` von nodejs.org, gelesen am 2026-09-28. Die Signatur dieser Datei ist nicht geprüft.
+- Für Linux auf ARM64 (`aarch64`) ist kein Archiv festgelegt; `scripts/node-einrichten.sh` bricht dort mit einem Hinweis ab. Die npm-Archive der Version 0.2.0 sind am 2026-12-11 in Debian 13.5 unter WSL 2 auf einem ARM64-Rechner mit `node-v24.21.0-linux-arm64.tar.gz` gebaut (SHA-256 `724282c3b43aec998aa9527380465b45d229e021b58035f5f4f63095eabfe5d5` laut `SHASUMS256.txt` von nodejs.org, gelesen am 2026-12-11; die Signatur dieser Datei ist nicht geprüft). Eine Gegenprobe mit dem festgelegten Archiv `win-x64` ergab bytegleiche Archive, siehe [lizenzen.md](lizenzen.md#ablauf-der-veröffentlichung). Für den Android-Build und für F-Droid-Proben ist diese Umgebung nicht geprüft.
 
 ### JavaScript: Kern, Oberfläche, Web-Build
 
