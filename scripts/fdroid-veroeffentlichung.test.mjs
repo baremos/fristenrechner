@@ -66,6 +66,8 @@ function lockfilePruefen(rezept, lockfile) {
     assert.equal(version(plattformpaket), hauptversion, 'Plattformversion passt nicht zum Hauptpaket: ' + plattformpaket);
     return name + '@' + praefix + hauptversion;
   });
+  // Auch die beiden sharp-Pakete ohne srclib müssen im Lockfile stehen, sonst entfernt das Rezept sie vergeblich.
+  for (const paket of plattformpakete) version(paket);
   assert.equal(rezept.Builds.length, 1, 'Lockfile-Prüfung erwartet genau den ausgewählten Build');
   assert.deepEqual(rezept.Builds[0].srclibs, tags, 'srclib-Tags müssen den Hauptpaketversionen im Build-Lockfile entsprechen');
 }
@@ -118,7 +120,8 @@ function notizPruefen(rezept) {
     assert.ok(notiz.includes(name), 'MaintainerNotes nennen ' + name);
   }
   const [, compilerTag] = bindungen.find(([srclib]) => srclib === 'astro-compiler-rs');
-  assert.ok(notiz.includes('no Cargo.lock at tag ' + compilerTag), 'MaintainerNotes nennen das fehlende Cargo.lock mit dem Tag der srclib');
+  const genannterTag = /no Cargo\.lock at tag (\S+?)[,.]?(?=\s|$)/.exec(notiz)?.[1];
+  assert.equal(genannterTag, compilerTag, 'MaintainerNotes nennen das fehlende Cargo.lock mit dem Tag der srclib');
   assert.ok(notiz.split('\n').every((zeile) => zeile.length <= 78 && zeile === zeile.trimEnd()), 'MaintainerNotes: kurze Zeilen ohne Leerzeichen am Ende');
 }
 
@@ -250,11 +253,11 @@ function shellPruefen(befehle) {
   assert.equal(p.status, 0, 'Bash-Syntax nach F-Droid-Verkettung: ' + (p.error?.message ?? p.stderr));
 }
 
-test('Rezept erfüllt E1–E10 strukturell; Ausführbarkeit und Bytegleichheit sind getrennte Nachweise', () => {
+test('Rezept hat die Struktur der Rezeptform 1.2; Ausführbarkeit und Bytegleichheit sind getrennte Nachweise', () => {
   rezeptPruefen(quelle);
 });
 
-test('srclib-Tags und entfernte Plattformpakete passen zum Lockfile am Build-Commit', (t) => {
+test('Lockfile am Build-Commit: fünf srclib-Tags passen, alle sieben entfernten Plattformpakete sind enthalten', (t) => {
   const rezept = yamlLesen(quelle);
   const commit = rezept.Builds[0].commit;
   assert.match(commit, /^[a-f0-9]{40}$/, 'Vollständiger Build-Commit');
@@ -276,7 +279,7 @@ test('srclib-Tags und entfernte Plattformpakete passen zum Lockfile am Build-Com
 
 function lockfileAttrappe() {
   const rezept = { Builds: [{ srclibs: [] }] };
-  const lockfile = { packages: {} };
+  const lockfile = { packages: Object.fromEntries(plattformpakete.map((paket) => ['node_modules/' + paket, { version: '7.7.7' }])) };
   for (const [index, [name, praefix, hauptpaket, plattformpaket]] of lockBindungen.entries()) {
     const version = '9.' + index + '.7';
     rezept.Builds[0].srclibs.push(name + '@' + praefix + version);
@@ -303,6 +306,8 @@ for (const plattformpaket of lockBindungen.map((bindung) => bindung[3])) {
     lockfile.packages['node_modules/' + plattformpaket].version = '8.8.8';
     assert.throws(() => lockfilePruefen(rezept, lockfile), /Plattformversion/);
   });
+}
+for (const plattformpaket of plattformpakete) {
   test('Lockfile-Gegenprobe: fehlendes Plattformpaket ' + plattformpaket, () => {
     const { rezept, lockfile } = lockfileAttrappe();
     delete lockfile.packages['node_modules/' + plattformpaket];
@@ -402,7 +407,9 @@ gegenprobe('fehlendes Feld', (r) => { delete r.License; }, /genau die vorgesehen
 gegenprobe('zusätzliches Feld', (r) => { r.Unbekannt = true; }, /genau die vorgesehenen Felder/);
 gegenprobe('zusätzlicher Build', (r) => { r.Builds.push(structuredClone(r.Builds[0])); }, /Genau ein Build/);
 gegenprobe('MaintainerNotes fehlen', (r) => { delete r.MaintainerNotes; }, /genau die vorgesehenen Felder/);
-gegenprobe('MaintainerNotes mit veraltetem Compiler-Tag', (r) => { r.MaintainerNotes = r.MaintainerNotes.replace('v0.4.1', 'v0.4.0'); }, /fehlende Cargo\.lock/);
+for (const tag of ['v0.4.0', 'v0.4.10', 'v0.4.1-rc1', 'v0.4']) {
+  gegenprobe('MaintainerNotes mit anderem Compiler-Tag ' + tag, (r) => { r.MaintainerNotes = r.MaintainerNotes.replace('v0.4.1', tag); }, /fehlende Cargo\.lock/);
+}
 gegenprobe('MaintainerNotes ohne Prüfskript', (r) => { r.MaintainerNotes = r.MaintainerNotes.replace('werkzeuge-pruefen', 'anderes'); }, /MaintainerNotes nennen/);
 gegenprobe('Versionsname weicht ab', (r) => { r.Builds[0].versionName = '9.9.9'; });
 gegenprobe('Versionscode als Text', (r) => { r.CurrentVersionCode = String(referenz.versionCode); });
