@@ -9,7 +9,7 @@ import { parseDocument, stringify, visit } from 'yaml';
 const lesen = (pfad) => readFileSync(new URL(pfad, import.meta.url), 'utf8');
 const quelle = lesen('./fdroid/veroeffentlichung/de.baremos.fristenrechner.yml');
 const referenz = JSON.parse(lesen('./fdroid/app-referenz.json'));
-const releaseCommit = '61e151091bb509240e16ef86d8a0ad04b44e4582';
+const releaseCommit = 'c70171f97ee1e98278f320d0c8f54ce5dfddec01';
 const zertifikat = new X509Certificate(readFileSync(new URL('../docs/zertifikate/app-signierschluessel.cer', import.meta.url)));
 const schluessel = createHash('sha256').update(zertifikat.raw).digest('hex');
 const github = 'https://github.com/baremos/fristenrechner';
@@ -40,7 +40,7 @@ const sudoBefehle = [
 const felder = [
   'Categories', 'License', 'AuthorName', 'AuthorWebSite', 'WebSite', 'SourceCode',
   'IssueTracker', 'Changelog', 'AutoName', 'RepoType', 'Repo', 'Binaries', 'Builds',
-  'AllowedAPKSigningKeys', 'AutoUpdateMode', 'UpdateCheckMode', 'CurrentVersion', 'CurrentVersionCode',
+  'AllowedAPKSigningKeys', 'MaintainerNotes', 'AutoUpdateMode', 'UpdateCheckMode', 'CurrentVersion', 'CurrentVersionCode',
 ];
 const buildFelder = ['versionName', 'versionCode', 'commit', 'subdir', 'sudo', 'gradle', 'srclibs', 'prebuild', 'scanignore', 'scandelete', 'build'];
 const bashVorhanden = spawnSync('bash', ['--version'], { timeout: 10_000 }).status === 0;
@@ -111,6 +111,17 @@ function tagMuster(rezept) {
   assert.equal(rezept.UpdateCheckMode, 'Tags ^v[0-9]+\\.[0-9]+\\.[0-9]+$', 'UpdateCheckMode bleibt als Zeichenkette unverändert');
 }
 
+function notizPruefen(rezept) {
+  const notiz = rezept.MaintainerNotes;
+  assert.ok(typeof notiz === 'string' && notiz.trim(), 'MaintainerNotes: nichtleerer Text');
+  for (const name of [...bindungen.map(([srclib]) => srclib), 'esbuild', 'scripts/fdroid/werkzeuge-pruefen.mjs', 'package-lock.json']) {
+    assert.ok(notiz.includes(name), 'MaintainerNotes nennen ' + name);
+  }
+  const [, compilerTag] = bindungen.find(([srclib]) => srclib === 'astro-compiler-rs');
+  assert.ok(notiz.includes('no Cargo.lock at tag ' + compilerTag), 'MaintainerNotes nennen das fehlende Cargo.lock mit dem Tag der srclib');
+  assert.ok(notiz.split('\n').every((zeile) => zeile.length <= 78 && zeile === zeile.trimEnd()), 'MaintainerNotes: kurze Zeilen ohne Leerzeichen am Ende');
+}
+
 function schrittNach(liste, befehl, vorher = -1) {
   const index = liste.indexOf(befehl);
   assert.ok(index > vorher, 'Schritt fehlt oder ist zu früh: ' + befehl);
@@ -155,6 +166,7 @@ function rezeptPruefen(text) {
   assert.equal(rezept.CurrentVersionCode, referenz.versionCode);
   assert.equal(rezept.AutoUpdateMode, 'Version');
   tagMuster(rezept);
+  notizPruefen(rezept);
   assert.ok(Array.isArray(rezept.Builds));
   assert.equal(rezept.Builds.length, 1, 'Genau ein Build');
   const build = rezept.Builds[0];
@@ -162,7 +174,7 @@ function rezeptPruefen(text) {
   assert.deepEqual(Object.keys(build), buildFelder, 'Kanonische Schlüsselreihenfolge im Build');
   assert.equal(build.versionName, referenz.versionName);
   assert.equal(build.versionCode, referenz.versionCode);
-  assert.equal(build.commit, releaseCommit, 'Unveränderter vollständiger Release-Commit 1.0.0');
+  assert.equal(build.commit, releaseCommit, 'Vollständiger Release-Commit des Tags v' + referenz.versionName);
   assert.equal(build.subdir, 'app/android/app');
   assert.deepEqual(build.gradle, ['yes']);
   assert.deepEqual(build.srclibs, [...bindungen.map(([name, tag]) => name + '@' + tag), 'esbuild@v0.28.2'], 'Jede srclib mit beschlossenem Tag');
@@ -189,7 +201,9 @@ function rezeptPruefen(text) {
   assert.doesNotMatch(build.build.join('\n'), /\b(?:curl|wget)\b|\bgit\s+(?:clone|fetch|pull)\b|\bcargo\s+(?:fetch|generate-lockfile|install|update)\b|\bnpm\s+(?:ci|install|i)\b|\bgo\s+(?:get|install|mod\s+download)\b|\bapt(?:-get)?\s+(?:install|update)\b/, 'build ohne Installation oder Netzwerkwerkzeug');
   assert.doesNotMatch(build.prebuild.join('\n'), /app-bauen\.mjs|\bcap\s+(?:copy|sync)\b|\bcargo\s+build\b/, 'prebuild ohne Web-Build, cap copy/sync oder Rust-Build');
   verzeichnisstapelPruefen(build.build);
-  let vor = schrittNach(build.prebuild, 'npm ci --ignore-scripts --no-audit --no-fund');
+  // Vor dem Download der Pakete: Das Prüfskript liest nur das Lockfile und erhält genau die srclibs des Builds.
+  let vor = schrittNach(build.prebuild, 'node scripts/fdroid/werkzeuge-pruefen.mjs ' + build.srclibs.join(' '));
+  vor = schrittNach(build.prebuild, 'npm ci --ignore-scripts --no-audit --no-fund', vor);
   vor = schrittNach(build.prebuild, 'rm -rf ' + plattformpakete.map((paket) => 'node_modules/' + paket).join(' '), vor);
   vor = schrittNach(build.prebuild, 'mkdir -p app/dist app/android/app/src/main/assets/public', vor);
   vor = schrittNach(build.prebuild, 'cd app', vor);
@@ -387,11 +401,14 @@ test('srclib-Gegenprobe: falsche Quelle, fehlendes RepoType und doppelte Schlüs
 gegenprobe('fehlendes Feld', (r) => { delete r.License; }, /genau die vorgesehenen Felder/);
 gegenprobe('zusätzliches Feld', (r) => { r.Unbekannt = true; }, /genau die vorgesehenen Felder/);
 gegenprobe('zusätzlicher Build', (r) => { r.Builds.push(structuredClone(r.Builds[0])); }, /Genau ein Build/);
+gegenprobe('MaintainerNotes fehlen', (r) => { delete r.MaintainerNotes; }, /genau die vorgesehenen Felder/);
+gegenprobe('MaintainerNotes mit veraltetem Compiler-Tag', (r) => { r.MaintainerNotes = r.MaintainerNotes.replace('v0.4.1', 'v0.4.0'); }, /fehlende Cargo\.lock/);
+gegenprobe('MaintainerNotes ohne Prüfskript', (r) => { r.MaintainerNotes = r.MaintainerNotes.replace('werkzeuge-pruefen', 'anderes'); }, /MaintainerNotes nennen/);
 gegenprobe('Versionsname weicht ab', (r) => { r.Builds[0].versionName = '9.9.9'; });
 gegenprobe('Versionscode als Text', (r) => { r.CurrentVersionCode = String(referenz.versionCode); });
 gegenprobe('Build-Versionscode weicht ab', (r) => { r.Builds[0].versionCode += 1; });
 gegenprobe('aktuelle Version weicht ab', (r) => { r.CurrentVersion = '9.9.9'; });
-for (const commit of ['v1.0.0', releaseCommit.slice(0, 7), releaseCommit.toUpperCase(), '0'.repeat(40)]) {
+for (const commit of ['v' + referenz.versionName, '61e151091bb509240e16ef86d8a0ad04b44e4582', releaseCommit.slice(0, 7), releaseCommit.toUpperCase(), '0'.repeat(40)]) {
   gegenprobe('abweichender Commit ' + commit, (r) => { r.Builds[0].commit = commit; }, /Release-Commit/);
 }
 gegenprobe('Gradle yes als boolescher Wert', (r) => { r.Builds[0].gradle = [true]; });
@@ -507,6 +524,17 @@ for (const [name, phase, muster] of [
 ]) {
   gegenprobe(name, (r) => { r.Builds[0][phase] = r.Builds[0][phase].map(s => s.replace(muster, '')); }, /Schritt fehlt|ausschließlich Befehle/);
 }
+gegenprobe('Werkzeugprüfung fehlt', (r) => {
+  r.Builds[0].prebuild = r.Builds[0].prebuild.filter((s) => !s.includes('werkzeuge-pruefen.mjs'));
+}, /Schritt fehlt oder ist zu früh: node scripts\/fdroid\/werkzeuge-pruefen/);
+gegenprobe('Werkzeugprüfung mit anderem Tag als die srclib', (r) => {
+  r.Builds[0].prebuild = r.Builds[0].prebuild.map((s) => s.includes('werkzeuge-pruefen.mjs') ? s.replace('rolldown@v1.2.9', 'rolldown@v1.2.8') : s);
+}, /Schritt fehlt oder ist zu früh: node scripts\/fdroid\/werkzeuge-pruefen/);
+gegenprobe('Werkzeugprüfung erst nach npm ci', (r) => {
+  const befehle = r.Builds[0].prebuild;
+  const pruefung = befehle.splice(befehle.findIndex((s) => s.includes('werkzeuge-pruefen.mjs')), 1)[0];
+  befehle.splice(befehle.indexOf('npm ci --ignore-scripts --no-audit --no-fund') + 1, 0, pruefung);
+}, /Schritt fehlt oder ist zu früh: npm ci/);
 gegenprobe('Web-Build zurück im prebuild', (r) => { r.Builds[0].prebuild.push('node scripts/app-bauen.mjs --web'); }, /prebuild ohne Web-Build/);
 gegenprobe('cap telemetry off erst nach cap update', (r) => {
   const befehle = r.Builds[0].prebuild;

@@ -16,9 +16,9 @@ Binaries:
   https://github.com/baremos/fristenrechner/releases/download/v%v/de.baremos.fristenrechner_%v_%c.apk
 
 Builds:
-  - versionName: 1.0.0
-    versionCode: 10000
-    commit: 61e151091bb509240e16ef86d8a0ad04b44e4582
+  - versionName: 1.2.0
+    versionCode: 10200
+    commit: c70171f97ee1e98278f320d0c8f54ce5dfddec01
     subdir: app/android/app
     sudo:
       - echo "deb http://deb.debian.org/debian forky main" > /etc/apt/sources.list.d/forky.list
@@ -36,6 +36,8 @@ Builds:
     prebuild:
       - cd ../../..
       - export ASTRO_TELEMETRY_DISABLED=1 CI=1
+      - node scripts/fdroid/werkzeuge-pruefen.mjs rolldown@v1.2.9 astro-compiler-rs@v0.4.1
+        satteri@satteri-v0.10.5 lightningcss@v1.33.0 esbuild@v0.28.2
       - npm ci --ignore-scripts --no-audit --no-fund
       - rm -rf node_modules/@rolldown/binding-linux-x64-gnu node_modules/@astrojs/compiler-binding-linux-x64-gnu
         node_modules/@bruits/satteri-linux-x64-gnu node_modules/lightningcss-linux-x64-gnu
@@ -85,7 +87,21 @@ Builds:
 
 AllowedAPKSigningKeys: ae5d4d7ec4d3ee63763e128a3fb00721c7d164206f066dc26e8e968ff9a92e68
 
+MaintainerNotes: |
+  The srclibs provide the native tools of the web build (Astro and Vite):
+  rolldown, astro-compiler-rs, satteri, lightningcss and esbuild. They only
+  build the web assets; none of their binaries is packaged into the APK.
+
+  Their tags must match the versions in package-lock.json at the build commit.
+  AutoUpdateMode copies the srclibs unchanged, so prebuild runs
+  scripts/fdroid/werkzeuge-pruefen.mjs first. It stops the build and names the
+  required tags if a new release needs other versions. In that case update the
+  srclibs and the arguments of this command.
+
+  astro-compiler-rs has no Cargo.lock at tag v0.4.1, so prebuild generates one
+  before cargo fetch --locked.
+
 AutoUpdateMode: Version
 UpdateCheckMode: Tags ^v[0-9]+\.[0-9]+\.[0-9]+$
-CurrentVersion: 1.0.0
-CurrentVersionCode: 10000
+CurrentVersion: 1.2.0
+CurrentVersionCode: 10200

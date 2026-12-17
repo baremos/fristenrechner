@@ -265,7 +265,7 @@ Die Prüfsummen der Gradle-Abhängigkeiten stehen seit dem 2026-10-05 in `app/an
 | `app/android/gradle/wrapper/gradle-wrapper.properties` | Gradle-Version und Prüfsumme | 2.5 |
 | `app/android/gradle/verification-metadata.xml` | SHA-256 der erfassten Gradle-Artefakte und Metadaten | Vorarbeit Stufe 3 |
 | Lokale Build-Rezepte für F-Droid | Node-Referenzversion aus der Einrichtung im Benutzerbereich mit Prüfsumme des Linux-Archivs | 2.8 |
-| Veröffentlichungsrezept für F-Droid | Node.js, npm, esbuild, cargo/rustc, build-essential und cmake über `sudo` mit Zielsuite forky; Suite festgelegt, Paketversionen nicht festgeschrieben. npm-esbuild und Debian-esbuild müssen exakt übereinstimmen, derzeit 0.28.2; die Probe prüft beide Werte. Vier native Node-Bindungen aus srclib-Tags, geprüft gegen das Lockfile des Build-Commits; Astro-`Cargo.lock` wird in `prebuild` erzeugt, danach `--locked` (Entscheidung 2026-10-23). | 2.8 |
+| Veröffentlichungsrezept für F-Droid | Node.js, npm, golang-go, cargo/rustc, build-essential und cmake über `sudo` mit Zielsuite forky; Suite festgelegt, Paketversionen nicht festgeschrieben. esbuild (seit 2026-10-25) und vier native Node-Bindungen aus srclib-Tags; seit 2026-12-17 prüft `prebuild` alle fünf Tags gegen das Lockfile des Build-Commits. npm-esbuild und das gebaute esbuild müssen exakt übereinstimmen, derzeit 0.28.2; die Probe prüft beide Werte; Astro-`Cargo.lock` wird in `prebuild` erzeugt, danach `--locked` (Entscheidung 2026-10-23). | 2.8 |
 
 ## Gradle-Prüfsummen
 
