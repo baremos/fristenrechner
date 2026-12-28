@@ -10,7 +10,7 @@ Die Oberfläche der App und ihre Exporte sind deutsch. Der Fristenrechner folgt 
 
 ## Stand
 
-Die npm-Pakete `@baremos/fristenrechner-kern` und `@baremos/fristenrechner-ui` sind in Version 0.1.1 veröffentlicht; die erste Version erschien am 2026-10-16. Die Android-App steht in Version 1.2.0 als signierte APK im [GitHub-Release v1.2.0](https://github.com/baremos/fristenrechner/releases/tag/v1.2.0) bereit. Prüfsumme der Datei und Fingerabdruck des Signaturzertifikats nennt die Release-Notiz. Bei [Google Play](https://play.google.com/store/apps/details?id=de.baremos.fristenrechner) ist die App seit dem 2026-11-07 veröffentlicht, derzeit in Version 1.1.0. Bei F-Droid ist sie noch nicht veröffentlicht.
+Die npm-Pakete `@baremos/fristenrechner-kern` und `@baremos/fristenrechner-ui` sind in Version 0.2.0 veröffentlicht; die erste Version erschien am 2026-10-16. Die Android-App steht in Version 1.2.0 als signierte APK im [GitHub-Release v1.2.0](https://github.com/baremos/fristenrechner/releases/tag/v1.2.0) bereit. Prüfsumme der Datei und Fingerabdruck des Signaturzertifikats nennt die Release-Notiz. Bei [Google Play](https://play.google.com/store/apps/details?id=de.baremos.fristenrechner) ist die App seit dem 2026-11-07 veröffentlicht, derzeit in Version 1.1.0. Bei F-Droid ist sie noch nicht veröffentlicht.
 
 | Teil | Stand |
 |---|---|
