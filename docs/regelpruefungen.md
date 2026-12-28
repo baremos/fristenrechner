@@ -83,7 +83,7 @@ Ohne Wirkung auf Termine geändert:
 
 | Angabe nach Pflegekonzept | Stand dieser Umsetzung |
 |---|---|
-| App-/Paketversion | Pakete `@baremos/fristenrechner-kern` und `@baremos/fristenrechner-ui` 0.2.0, veröffentlicht am 2026-12-28. App-Fassung 1.2.0 (`versionCode` 10200): Tag `v1.2.0`, signierte APK seit dem 2026-12-11 im [GitHub-Release v1.2.0](https://github.com/baremos/fristenrechner/releases/tag/v1.2.0); bei Google Play noch nicht eingereicht. |
+| App-/Paketversion | Pakete `@baremos/fristenrechner-kern` und `@baremos/fristenrechner-ui` 0.2.0, veröffentlicht am 2026-12-28. App-Fassung 1.2.0 (`versionCode` 10200): Tag `v1.2.0`, signierte APK seit dem 2026-12-11 im [GitHub-Release v1.2.0](https://github.com/baremos/fristenrechner/releases/tag/v1.2.0); bei Google Play am 2026-12-28 zur Prüfung für die Produktion eingereicht. |
 | Regelversion | **1.10.0** |
 | Rechtsstand als Datum | **2026-12-10**, mit den in diesem Protokoll ausdrücklich verbleibenden offenen Punkten. |
 | Anzeigetext zum Rechtsstand | **Dezember 2026** |
