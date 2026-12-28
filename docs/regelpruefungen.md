@@ -83,7 +83,7 @@ Ohne Wirkung auf Termine geändert:
 
 | Angabe nach Pflegekonzept | Stand dieser Umsetzung |
 |---|---|
-| App-/Paketversion | Pakete `@baremos/fristenrechner-kern` und `@baremos/fristenrechner-ui` 0.2.0: Archive am 2026-12-11 gebaut und geprüft, die Veröffentlichung steht aus. App-Fassung 1.2.0 (`versionCode` 10200): Tag `v1.2.0`, signierte APK seit dem 2026-12-11 im [GitHub-Release v1.2.0](https://github.com/baremos/fristenrechner/releases/tag/v1.2.0); bei Google Play noch nicht eingereicht. |
+| App-/Paketversion | Pakete `@baremos/fristenrechner-kern` und `@baremos/fristenrechner-ui` 0.2.0, veröffentlicht am 2026-12-28. App-Fassung 1.2.0 (`versionCode` 10200): Tag `v1.2.0`, signierte APK seit dem 2026-12-11 im [GitHub-Release v1.2.0](https://github.com/baremos/fristenrechner/releases/tag/v1.2.0); bei Google Play noch nicht eingereicht. |
 | Regelversion | **1.10.0** |
 | Rechtsstand als Datum | **2026-12-10**, mit den in diesem Protokoll ausdrücklich verbleibenden offenen Punkten. |
 | Anzeigetext zum Rechtsstand | **Dezember 2026** |
@@ -203,7 +203,7 @@ Die ergänzten Tests betreffen die neuen Optionen in Formular und Projektdatei, 
 - **Feiertage 2028** im vierten Quartal 2027 prüfen; dabei den einmaligen Berliner Feiertag am 17. Juni 2028 in den Kalender aufnehmen oder die Entscheidung dagegen begründen.
 - Die offenen Punkte der Tabelle mit der nächsten Regelprüfung erneut prüfen; bis dahin gelten sie als offen, nicht als erledigt.
 - Neue Gesetzesänderungen oder konkrete Fehlerhinweise lösen nach dem Pflegekonzept unabhängig vom Quartalstermin eine anlassbezogene Prüfung aus.
-- Textfreigabe am 2026-12-11 erteilt, Kreuz-Review am 2026-12-11 abgeschlossen. Die App-Fassung 1.2.0 steht seit dem 2026-12-11 als signierte APK im GitHub-Release `v1.2.0`. Offen sind die Veröffentlichung der Pakete 0.2.0 sowie die Veröffentlichungen der App-Fassung 1.2.0 bei Google Play und F-Droid; die Daten werden nachgetragen. Bis dahin ist die fachliche Änderung kanalübergreifend nicht abgeschlossen.
+- Textfreigabe am 2026-12-11 erteilt, Kreuz-Review am 2026-12-11 abgeschlossen. Die App-Fassung 1.2.0 steht seit dem 2026-12-11 als signierte APK im GitHub-Release `v1.2.0`. Die Pakete 0.2.0 sind seit dem 2026-12-28 veröffentlicht. Offen sind die Veröffentlichungen der App-Fassung 1.2.0 bei Google Play und F-Droid; die Daten werden nachgetragen. Bis dahin ist die fachliche Änderung kanalübergreifend nicht abgeschlossen.
 
 ## Regelprüfung vom 2026-10-22
 

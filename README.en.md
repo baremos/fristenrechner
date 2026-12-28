@@ -10,7 +10,7 @@ The user interface of the app and its exports are in German. The calculator foll
 
 ## Status
 
-Version 0.1.1 of the npm packages `@baremos/fristenrechner-kern` and `@baremos/fristenrechner-ui` is published; the first version was released on 2026-10-16. Version 1.2.0 of the Android app is available as a signed APK in the [GitHub release v1.2.0](https://github.com/baremos/fristenrechner/releases/tag/v1.2.0). The release notes list the file checksum and the fingerprint of the signing certificate. The app has been published on [Google Play](https://play.google.com/store/apps/details?id=de.baremos.fristenrechner) since 2026-11-07, currently in version 1.1.0. It is not yet published on F-Droid.
+Version 0.2.0 of the npm packages `@baremos/fristenrechner-kern` and `@baremos/fristenrechner-ui` is published; the first version was released on 2026-10-16. Version 1.2.0 of the Android app is available as a signed APK in the [GitHub release v1.2.0](https://github.com/baremos/fristenrechner/releases/tag/v1.2.0). The release notes list the file checksum and the fingerprint of the signing certificate. The app has been published on [Google Play](https://play.google.com/store/apps/details?id=de.baremos.fristenrechner) since 2026-11-07, currently in version 1.1.0. It is not yet published on F-Droid.
 
 | Part | Status |
 |---|---|
